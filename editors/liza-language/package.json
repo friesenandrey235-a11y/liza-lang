@@ -1,0 +1,12 @@
+{
+  "name": "liza-language",
+  "displayName": "Liza · Developing Lab",
+  "publisher": "developing-lab",
+  "version": "0.1.0",
+  "engines": {"vscode": "^1.75.0"},
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [{"id": "liza", "extensions": [".liza"], "aliases": ["Liza"], "configuration": "./language-configuration.json"}],
+    "grammars": [{"language": "liza", "scopeName": "source.liza", "path": "./syntaxes/liza.tmLanguage.json"}]
+  }
+}

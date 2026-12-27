@@ -1,0 +1,6 @@
+# Имена исполнителей задаёт пользователь при запуске.
+let graph = tool("read", "A B C D;B C;A B;C A");
+let result = tool("analyze", [graph, "A"]);
+let report = tool("verify", [result, ["A", "B", "C"]]);
+print(set(report["reachable"]));
+print(set(report["missing"]));

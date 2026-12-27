@@ -1,0 +1,26 @@
+# Машина с алфавитом {0, 1}, пустым символом 0 и остановкой -1.
+# Строка таблицы: для каждого символа [записать, сдвиг, новое состояние].
+fn machine(table) {
+    let q = 0;
+    let left = 0;
+    let right = 0;
+    let head = 0;
+    let steps = 0;
+    while q ≠ -1 {
+        let rule = table[q][head];
+        if rule[1] == 1 {
+            left = 2 * left + rule[0];
+            head = right % 2;
+            right = div(right, 2);
+        } else {
+            right = 2 * right + rule[0];
+            head = left % 2;
+            left = div(left, 2);
+        }
+        q = rule[2];
+        steps = steps + 1;
+    }
+    return [steps, left, head, right];
+}
+# Два состояния. После шести переходов на ленте четыре единицы.
+print(machine([[[1, 1, 1], [1, -1, 1]], [[1, -1, 0], [1, 1, -1]]]));

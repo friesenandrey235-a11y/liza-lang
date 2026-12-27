@@ -1,0 +1,22 @@
+# Повторяем расширение множества, пока оно меняется.
+fn reachable(edges, start) {
+    let seen = {start};
+    let changed = true;
+    while changed {
+        changed = false;
+        let i = 0;
+        while i < len(edges) {
+            let edge = edges[i];
+            if edge[0] ∈ seen ∧ edge[1] ∉ seen {
+                seen = seen ∪ {edge[1]};
+                changed = true;
+            }
+            i = i + 1;
+        }
+    }
+    return seen;
+}
+let vertices = {"A", "B", "C", "D"};
+let reached = reachable([["B","C"], ["A","B"], ["C","A"]], "A");
+print(reached);
+print(vertices ∖ reached);

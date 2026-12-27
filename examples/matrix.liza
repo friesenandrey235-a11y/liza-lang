@@ -1,0 +1,19 @@
+# Умножение матрицы на вектор
+fn product(matrix, v) {
+    let result = [];
+    let i = 0;
+    while i < len(matrix) {
+        let row = matrix[i];
+        if len(row) ≠ len(v) { return null; }
+        let j = 0;
+        let total = 0;
+        while j < len(v) {
+            total = total + row[j] × v[j];
+            j = j + 1;
+        }
+        result = result + [total];
+        i = i + 1;
+    }
+    return result;
+}
+print(product([[1, 2], [3, 4]], [5, 6]));

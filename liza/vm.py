@@ -1,0 +1,118 @@
+"""Цикл исполнения, стек вызовов и стандартные операции Liza."""
+import json
+import math
+import operator as op
+
+from .bridge import invoke
+from .frontend import Error
+
+
+def display(value):
+    if isinstance(value, frozenset):
+        return "{" + ", ".join(sorted(display(x) for x in value)) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(display(x) for x in value) + "]"
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
+
+
+def sets(fn):
+    def apply(a, b):
+        if not isinstance(a, frozenset) or not isinstance(b, frozenset):
+            raise TypeError("Ожидались два множества")
+        return fn(a, b)
+    return apply
+
+
+BINARY = {
+    "+": op.add, "-": op.sub, "*": op.mul, "/": op.truediv, "%": op.mod,
+    "^": op.pow, "<": op.lt, ">": op.gt, "<=": op.le, ">=": op.ge,
+    "==": op.eq, "!=": op.ne, "∈": lambda a, b: a in b,
+    "∉": lambda a, b: a not in b, "∪": sets(op.or_),
+    "∩": sets(op.and_), "∖": sets(op.sub)
+}
+UNARY = {"-": op.neg, "+": op.pos, "!": op.not_, "√": math.sqrt}
+FUNCTIONS = {
+    "len": (1, len), "sum": (1, sum), "abs": (1, abs), "sqrt": (1, math.sqrt),
+    "sin": (1, math.sin), "cos": (1, math.cos), "floor": (1, math.floor),
+    "div": (2, op.floordiv), "slice": (3, lambda x, i, j: x[i:j]),
+    "set": (1, frozenset), "range": (2, lambda i, j: list(range(i, j))),
+}
+ARITIES = {name: pair[0] for name, pair in FUNCTIONS.items()}
+ARITIES.update(print=1, tool=2)
+
+
+def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0):
+    stack, frames = [], []
+    name, ip, env = "<main>", start_ip, {} if env is None else env
+    steps = 0
+    functions = {k: v[1] for k, v in FUNCTIONS.items()}
+    functions["print"] = lambda x: output(display(x))
+    functions["tool"] = lambda key, data: invoke(tools or {}, key, data)
+    while True:
+        ins = program[name][ip]
+        code, arg = ins.op, ins.arg
+        if limit is not None and steps >= limit:
+            raise Error(ins.pos, "Исчерпан лимит инструкций")
+        steps += 1
+        if trace:
+            trace(f"{name}:{ip:04} {code} {arg!r}  stack={stack!r}")
+        ip += 1
+        try:
+            if code == "CONST":
+                stack.append(arg)
+            elif code == "PI":
+                stack.append(math.pi)
+            elif code == "STORE":
+                env[arg] = stack.pop()
+            elif code == "LOAD":
+                stack.append(env[arg])
+            elif code == "DISCARD":
+                stack.pop()
+            elif code == "BOOL":
+                stack.append(bool(stack.pop()))
+            elif code == "UNARY":
+                stack.append(UNARY[arg](stack.pop()))
+            elif code in ("BINARY", "INDEX"):
+                right, left = stack.pop(), stack.pop()
+                fn = op.getitem if code == "INDEX" else BINARY[arg]
+                stack.append(fn(left, right))
+            elif code == "JUMP":
+                ip = arg
+            elif code == "IF_FALSE":
+                if not stack.pop():
+                    ip = arg
+            elif code in ("KEEP_FALSE", "KEEP_TRUE"):
+                if stack[-1] == (code == "KEEP_TRUE"):
+                    ip = arg
+                else:
+                    stack.pop()
+            elif code in ("LIST", "SET", "CALL"):
+                count = arg[1] if code == "CALL" else arg
+                start = len(stack) - count
+                values = stack[start:]
+                del stack[start:]
+                if code == "LIST":
+                    stack.append(values)
+                elif code == "SET":
+                    stack.append(frozenset(values))
+                elif arg[0] in functions:
+                    stack.append(functions[arg[0]](*values))
+                else:
+                    frames.append((name, ip, env))
+                    name, ip, env = arg[0], 0, dict(enumerate(values))
+            elif code == "RETURN":
+                if not frames:
+                    return steps
+                name, ip, env = frames.pop()
+            else:
+                raise RuntimeError(code)
+            if stack and isinstance(stack[-1], complex):
+                raise ValueError("Комплексные числа пока не поддерживаются")
+            if stack and isinstance(stack[-1], float) and not math.isfinite(stack[-1]):
+                raise ValueError("Результат вне диапазона вещественных чисел")
+        except ZeroDivisionError:
+            raise Error(ins.pos, "Деление на ноль") from None
+        except (ArithmeticError, LookupError, TypeError, ValueError, OSError) as exc:
+            raise Error(ins.pos, f"{name}: {exc}") from None

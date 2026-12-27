@@ -1,0 +1,13 @@
+# Натуральные числа, множества и тригонометрия
+fn factorial(n) {
+    if n ≤ 1 { return 1; }
+    return n × factorial(n - 1);
+}
+let A = {1, 2, 3, 4};
+let B = {3, 4, 5};
+print(A ∩ B);
+print(A ∪ B);
+print(A ∖ B);
+print(√(3^2 + 4^2));
+print(sin(π / 2));
+print(factorial(10));

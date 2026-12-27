@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 -I -c 'import sys, runpy; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module("liza", run_name="__main__")' "$(dirname "$(realpath "$0")")" "$@"
