@@ -16,3 +16,6 @@ packages = ["liza"]
 
 [tool.setuptools.dynamic]
 version = {attr = "liza.__version__"}
+
+[tool.setuptools.package-data]
+liza = ["stdlib/*.liza"]

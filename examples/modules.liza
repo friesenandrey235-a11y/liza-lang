@@ -1,0 +1,8 @@
+import "std/math";
+import "std/graph";
+
+λnumbers := [6, 8];
+print(gcd(λnumbers[0], λnumbers[1]));
+print(mean(λnumbers));
+print(dot(λnumbers, λnumbers));
+print(reachable([["A", "B"], ["B", "C"]], "A"));

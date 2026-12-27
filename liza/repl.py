@@ -16,7 +16,7 @@ class Session:
             return
         # Голое выражение автоматически передаётся в print.
         if tokens[-2].text != ";" and tokens[0].text not in ("fn", "if", "while"):
-            if tokens[0].text == "let" or tokens[1].text == "=":
+            if tokens[0].text == "let" or tokens[1].text in ("=", ":="):
                 tokens.insert(-1, type(tokens[-1])(";", tokens[-1].line, tokens[-1].col))
             elif tokens[0].text == "print" and tokens[1].text == "(":
                 tokens = list(lex(text + "\n;"))

@@ -36,6 +36,8 @@ class Compiler:
             for child in args:
                 self.visit(child)
             self.scopes.pop()
+        elif op == "import":
+            raise Error(n.pos, "import доступен в файлах .liza")
         elif op == "fn":
             return  # отдельная секция, компилируется в build
         elif op in ("let", "assign"):

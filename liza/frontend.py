@@ -15,6 +15,7 @@ class Token:
     text: str
     line: int
     col: int
+    path: str = ""
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,7 @@ class Node:
 PATTERN = re.compile(
     r'#[^\n]*|//[^\n]*|[ \t\r\n]+|"(?:(?:\\[^\n])|[^"\\\n])*"'
     r'|[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|[^\W\d]\w*'
-    r'|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
+    r'|:=|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
 )
 ALIASES = dict(zip("≤≥≠×÷∧∨¬", ("<=", ">=", "!=", "*", "/", "&&", "||", "!")))
 PREC = {
@@ -39,19 +40,19 @@ PREC = {
 RESERVED = {"let", "fn", "return", "while", "if", "else", "true", "false", "null", "π"}
 
 
-def lex(source):
+def lex(source, path=""):
     i, line, col = 0, 1, 1
     while i < len(source):
         match = PATTERN.match(source, i)
         if not match:
-            raise Error(Token(source[i], line, col), "Неизвестный символ или незакрытая строка")
+            raise Error(Token(source[i], line, col, path), "Неизвестный символ или незакрытая строка")
         raw = match[0]
         if not raw.isspace() and not raw.startswith(("#", "//")):
-            yield Token(ALIASES.get(raw, raw), line, col)
+            yield Token(ALIASES.get(raw, raw), line, col, path)
         line += raw.count("\n")
         col = len(raw.rsplit("\n", 1)[1]) + 1 if "\n" in raw else col + len(raw)
         i = match.end()
-    yield Token("<EOF>", line, col)
+    yield Token("<EOF>", line, col, path)
 
 
 class Parser:
@@ -94,7 +95,14 @@ class Parser:
     def program(self):
         nodes = []
         while self.tok.text != "<EOF>":
-            if self.tok.text == "fn":
+            if self.tok.text == "import" and self.tokens[self.i+1].text.startswith('"'):
+                t = self.take()
+                target = self.expr()
+                if target.op != "const" or not isinstance(target.value, str):
+                    raise Error(t, "Ожидался путь модуля")
+                self.take(";")
+                nodes.append(Node("import", t, target.value))
+            elif self.tok.text == "fn":
                 t = self.take()
                 name = self.name()
                 self.take("(")
@@ -121,7 +129,11 @@ class Parser:
             if t.text == "if" and self.accept("else"):
                 children += (self.block(),)
             return Node(t.text, t, children=children)
-        if self.accept("let"):
+        if t.text.startswith("λ") and len(t.text) > 1 and self.tokens[self.i+1].text == ":=":
+            name = self.name()
+            self.take(":=")
+            node = Node("let", t, name, (self.expr(),))
+        elif self.accept("let"):
             name = self.name()
             self.take("=")
             node = Node("let", t, name, (self.expr(),))

@@ -5,7 +5,8 @@
   "patterns": [
     {"name":"comment.line.liza","match":"(#|//).*$"},
     {"name":"string.quoted.double.liza","begin":"\"","end":"\"","patterns":[{"name":"constant.character.escape.liza","match":"\\\\."}]},
-    {"name":"keyword.control.liza","match":"\\b(if|else|while|return|fn|let)\\b"},
+    {"name":"keyword.control.liza","match":"\\b(if|else|import|while|return|fn|let)\\b"},
+    {"name":"variable.other.liza","match":"λ\\w+"},
     {"name":"constant.language.liza","match":"\\b(null|true|false|π)\\b"},
     {"name":"constant.numeric.liza","match":"\\b[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?\\b"},
     {"name":"entity.name.function.liza","match":"\\b\\w+(?=\\s*\\()"},

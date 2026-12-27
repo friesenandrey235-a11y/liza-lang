@@ -5,7 +5,8 @@ from pathlib import Path
 from . import __version__
 from .bridge import register
 from .compiler import build, listing
-from .frontend import Error, Parser, lex, tree
+from .frontend import Error, lex, tree
+from .modules import load
 from .vm import ARITIES, execute
 
 
@@ -28,7 +29,7 @@ def main():
             for t in tokens:
                 print(f"{t.line}:{t.col}  {t.text}")
             return 0
-        ast = Parser(tokens).program()
+        ast = load(args.file, source)
         if args.mode == "ast":
             print(*tree(ast), sep="\n")
             return 0
@@ -46,8 +47,10 @@ def main():
         return 0
     except Error as exc:
         p = exc.pos
+        if p.path and p.path != str(args.file.resolve()):
+            source = Path(p.path).read_text(encoding="utf-8")
         line = source.split("\n")[p.line - 1]
-        print(f"{args.file}:{p.line}:{p.col}: {exc}\n{line}\n" + " " * (p.col - 1) + "^",
+        print(f"{p.path or args.file}:{p.line}:{p.col}: {exc}\n{line}\n" + " " * (p.col - 1) + "^",
               file=sys.stderr)
     except (OSError, ValueError, RecursionError, MemoryError) as exc:
         print(f"Liza: {type(exc).__name__}: {exc}", file=sys.stderr)
