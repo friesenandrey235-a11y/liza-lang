@@ -7,6 +7,7 @@ from .bridge import register
 from .compiler import build, listing
 from .frontend import Error, lex, tree
 from .modules import load
+from .data import Data
 from .vm import ARITIES, execute
 
 
@@ -21,6 +22,8 @@ def main():
     parser.add_argument("file", type=Path)
     parser.add_argument("--tool", action="append", default=[], metavar="ИМЯ=ФАЙЛ")
     parser.add_argument("--limit", type=int, help="Максимальное число команд ВМ")
+    parser.add_argument("--db", type=Path, help="Файл SQLite")
+    parser.add_argument("--data-dir", type=Path, help="Каталог для текстовых файлов")
     args = parser.parse_args()
     try:
         source = args.file.read_text(encoding="utf-8")
@@ -43,7 +46,8 @@ def main():
             print("OK")
         else:
             trace = (lambda s: print(s, file=sys.stderr)) if args.mode == "trace" else None
-            execute(program, register(args.tool), args.limit, trace=trace)
+            with Data(args.db, args.data_dir) as data:
+                execute(program, register(args.tool), args.limit, trace=trace, data=data)
         return 0
     except Error as exc:
         p = exc.pos

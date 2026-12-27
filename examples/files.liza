@@ -1,0 +1,4 @@
+λname := "lesson.json";
+write_text(λname, json_encode({"topic": "Графы", "vertices": ["A", "B", "C"]}));
+λlesson := json_decode(read_text(λname));
+print(λlesson.topic);

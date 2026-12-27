@@ -29,7 +29,7 @@ class Node:
 PATTERN = re.compile(
     r'#[^\n]*|//[^\n]*|[ \t\r\n]+|"(?:(?:\\[^\n])|[^"\\\n])*"'
     r'|[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|[^\W\d]\w*'
-    r'|:=|:|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
+    r'|:=|:|[.]|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
 )
 ALIASES = dict(zip("≤≥≠×÷∧∨¬", ("<=", ">=", "!=", "*", "/", "&&", "||", "!")))
 PREC = {
@@ -166,6 +166,25 @@ class Parser:
             self.take(")")
         elif s in ("-", "+", "!", "√"):
             left = Node("unary", t, s, (self.expr(6),))
+        elif s == "{" and self.tok.text.startswith('"') and self.tokens[self.i+1].text == ":":
+            keys, values = [], []
+            while True:
+                key = self.take()
+                if not key.text.startswith('"'):
+                    raise Error(key, "Ожидался строковый ключ")
+                try:
+                    field = json.loads(key.text)
+                except ValueError:
+                    raise Error(key, "Ошибка в ключе объекта") from None
+                if field in keys:
+                    raise Error(key, f"Повтор ключа {field}")
+                keys.append(field)
+                self.take(":")
+                values.append(self.expr())
+                if not self.accept(","):
+                    break
+            self.take("}")
+            left = Node("object", t, tuple(keys), tuple(values))
         elif s in ("[", "{"):
             left = Node("list" if s == "[" else "set", t,
                         children=self.sequence("]" if s == "[" else "}", self.expr))
@@ -184,6 +203,12 @@ class Parser:
 
         compared = False
         while True:
+            if dot := self.accept("."):
+                key = self.take()
+                if not key.text.isidentifier():
+                    raise Error(key, "Ожидалось имя поля")
+                left = Node("index", dot, children=(left, Node("const", key, key.text)))
+                continue
             if index := self.accept("["):
                 key = self.expr()
                 self.take("]")

@@ -1,0 +1,5 @@
+λtask := {"title": "Изучить SQL", "status": "open"};
+sql("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, title TEXT, status TEXT)", []);
+λsaved := sql("INSERT INTO notes(title, status) VALUES (?, ?)", [λtask.title, λtask.status]);
+λrow := sql("SELECT * FROM notes WHERE id = ?", [λsaved.last_id])[0];
+print(json_encode(λrow));

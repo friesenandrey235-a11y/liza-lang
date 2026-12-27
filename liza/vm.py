@@ -5,6 +5,7 @@ import operator as op
 
 from .bridge import invoke, checked
 from .frontend import Error
+from .data import Data, DATA_ARITIES, encode, decode
 
 
 def display(value):
@@ -34,20 +35,28 @@ BINARY = {
 }
 UNARY = {"-": op.neg, "+": op.pos, "!": op.not_, "√": math.sqrt}
 FUNCTIONS = {
+    "object": (0, dict), "json_encode": (1, encode), "json_decode": (1, decode),
+    "get": (3, lambda obj, key, fallback: obj.get(key, fallback)),
+    "is_string": (1, lambda x: isinstance(x, str)),
+    "is_object": (1, lambda x: isinstance(x, dict)),
+    "trim": (1, lambda x: x.strip()),
     "len": (1, len), "sum": (1, sum), "abs": (1, abs), "sqrt": (1, math.sqrt),
     "sin": (1, math.sin), "cos": (1, math.cos), "floor": (1, math.floor),
     "div": (2, op.floordiv), "slice": (3, lambda x, i, j: x[i:j]),
     "set": (1, frozenset), "range": (2, lambda i, j: list(range(i, j))),
 }
 ARITIES = {name: pair[0] for name, pair in FUNCTIONS.items()}
+ARITIES.update(DATA_ARITIES)
 ARITIES.update(print=1, tool=2)
 
 
-def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0):
+def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0, data=None):
     stack, frames = [], []
     name, ip, env = "<main>", start_ip, {} if env is None else env
     steps = 0
     functions = {k: v[1] for k, v in FUNCTIONS.items()}
+    data = data or Data()
+    functions.update({key: getattr(data, key) for key in DATA_ARITIES})
     functions["print"] = lambda x: output(display(x))
     functions["tool"] = lambda key, data: invoke(tools or {}, key, data)
     for key, contract in program.contracts.items():
@@ -90,8 +99,10 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                     ip = arg
                 else:
                     stack.pop()
-            elif code in ("LIST", "SET", "CALL"):
+            elif code in ("LIST", "SET", "CALL", "OBJECT"):
                 count = arg[1] if code == "CALL" else arg
+                if code == "OBJECT":
+                    count = len(arg)
                 start = len(stack) - count
                 values = stack[start:]
                 del stack[start:]
@@ -99,6 +110,8 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                     stack.append(values)
                 elif code == "SET":
                     stack.append(frozenset(values))
+                elif code == "OBJECT":
+                    stack.append(dict(zip(arg, values)))
                 elif arg[0] in functions:
                     stack.append(functions[arg[0]](*values))
                 else:
