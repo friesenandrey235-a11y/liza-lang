@@ -12,6 +12,9 @@ from .vm import ARITIES, execute
 
 
 def main():
+    if sys.argv[1:] == ["lsp"]:
+        from .lsp import main as language_server
+        return language_server()
     if len(sys.argv) == 1 or sys.argv[1:] == ["repl"]:
         from .repl import repl
         repl()

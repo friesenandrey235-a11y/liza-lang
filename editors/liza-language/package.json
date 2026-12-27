@@ -2,11 +2,52 @@
   "name": "liza-language",
   "displayName": "Liza · Developing Lab",
   "publisher": "developing-lab",
-  "version": "0.5.0",
-  "engines": {"vscode": "^1.75.0"},
-  "categories": ["Programming Languages"],
+  "version": "0.6.0",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
   "contributes": {
-    "languages": [{"id": "liza", "extensions": [".liza"], "aliases": ["Liza"], "configuration": "./language-configuration.json"}],
-    "grammars": [{"language": "liza", "scopeName": "source.liza", "path": "./syntaxes/liza.tmLanguage.json"}]
+    "languages": [
+      {
+        "id": "liza",
+        "extensions": [
+          ".liza"
+        ],
+        "aliases": [
+          "Liza"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "liza",
+        "scopeName": "source.liza",
+        "path": "./syntaxes/liza.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Liza",
+      "properties": {
+        "liza.executable": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Абсолютный путь к доверенному liza-cli. Перезагрузите окно после изменения."
+        }
+      }
+    }
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:liza"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
   }
 }
