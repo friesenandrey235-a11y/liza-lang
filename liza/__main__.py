@@ -26,7 +26,8 @@ def main():
         from .repl import repl
         repl()
         return 0
-    parser = argparse.ArgumentParser(prog="liza", description="Язык Liza · Developing Lab")
+    parser = argparse.ArgumentParser(prog="liza", description="Язык Liza · Developing Lab",
+        epilog="Также: liza repl | liza lsp | liza pkg --help | liza --version")
     parser.add_argument("--version", action="version", version=f"Liza {__version__}")
     parser.add_argument("mode", choices=["run", "check", "tokens", "ast", "code", "trace", "asm", "serve"])
     parser.add_argument("file", type=Path)
@@ -37,6 +38,8 @@ def main():
     parser.add_argument("--port", type=int, default=8080, help="Порт localhost для serve")
     parser.add_argument("--ollama", metavar="МОДЕЛЬ", help="Включить ai() для run")
     args = parser.parse_args()
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit должен быть положительным")
     if args.ollama and args.mode != "run":
         parser.error("--ollama разрешён только для run")
     if args.mode == "serve" and (args.tool or args.data_dir or not 0 <= args.port <= 65535):
@@ -74,7 +77,7 @@ def main():
         line = source.split("\n")[p.line - 1]
         print(f"{p.path or args.file}:{p.line}:{p.col}: {exc}\n{line}\n" + " " * (p.col - 1) + "^",
               file=sys.stderr)
-    except (OSError, ValueError, RecursionError, MemoryError) as exc:
+    except (OSError, ValueError, RuntimeError, MemoryError) as exc:
         print(f"Liza: {type(exc).__name__}: {exc}", file=sys.stderr)
     return 1
 

@@ -35,13 +35,25 @@ BINARY = {
     "∩": sets(op.and_), "∖": sets(op.sub)
 }
 UNARY = {"-": op.neg, "+": op.pos, "!": op.not_, "√": math.sqrt}
+def get_field(obj, key, fallback):
+    if not isinstance(obj, dict) or not isinstance(key, str):
+        raise TypeError("get ожидает объект и строковый ключ")
+    return obj.get(key, fallback)
+
+
+def trim(text):
+    if not isinstance(text, str):
+        raise TypeError("trim ожидает строку")
+    return text.strip()
+
+
 FUNCTIONS = {
     "response": (2, lambda status, body: {"status": status, "body": body}),
     "object": (0, dict), "json_encode": (1, encode), "json_decode": (1, decode),
-    "get": (3, lambda obj, key, fallback: obj.get(key, fallback)),
+    "get": (3, get_field),
     "is_string": (1, lambda x: isinstance(x, str)),
     "is_object": (1, lambda x: isinstance(x, dict)),
-    "trim": (1, lambda x: x.strip()),
+    "trim": (1, trim),
     "len": (1, len), "sum": (1, sum), "abs": (1, abs), "sqrt": (1, math.sqrt),
     "sin": (1, math.sin), "cos": (1, math.cos), "floor": (1, math.floor),
     "div": (2, op.floordiv), "slice": (3, lambda x, i, j: x[i:j]),
@@ -95,6 +107,9 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                 right, left = stack.pop(), stack.pop()
                 fn = op.getitem if code == "INDEX" else BINARY[arg]
                 stack.append(fn(left, right))
+            elif code == "RANGE":
+                stop, start = stack.pop(), stack.pop()
+                stack.append(range(start, stop))
             elif code == "ITER":
                 env[arg] = iter(stack.pop())
             elif code == "NEXT":
@@ -150,4 +165,5 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
         except ZeroDivisionError:
             raise Error(ins.pos, "Деление на ноль") from None
         except (ArithmeticError, LookupError, TypeError, ValueError, OSError) as exc:
-            raise Error(ins.pos, f"{name}: {exc}") from None
+            callers = " → ".join([frame[0] for frame in frames[-5:]] + [name])
+            raise Error(ins.pos, f"{callers}: {exc}") from None

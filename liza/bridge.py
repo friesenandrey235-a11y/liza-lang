@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import selectors
+import tempfile
+import time
 import sys
 
 
@@ -25,19 +28,39 @@ def register(specs):
 def invoke(tools, name, data, timeout=5):
     if not isinstance(name, str) or name not in tools:
         raise ValueError(f"Нет разрешения для инструмента {name!r}")
-    payload = json.dumps(data, allow_nan=False)
+    payload = json.dumps(data, allow_nan=False).encode()
+    if len(payload) > 1048576:
+        raise ValueError(f"{name}: запрос больше 1 МиБ")
+    output = bytearray()
+    with tempfile.TemporaryFile() as source, selectors.DefaultSelector() as events:
+        source.write(payload)
+        source.seek(0)
+        with subprocess.Popen(
+            tools[name], stdin=source, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            cwd=Path(tools[name][1]).parent, env={"PATH": os.defpath, "LANG": "C.UTF-8"}
+        ) as proc:
+            deadline = time.monotonic() + timeout
+            events.register(proc.stdout, selectors.EVENT_READ)
+            try:
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not events.select(remaining):
+                        raise subprocess.TimeoutExpired(proc.args, timeout)
+                    chunk = os.read(proc.stdout.fileno(), 65536)
+                    if not chunk:
+                        break
+                    output.extend(chunk)
+                    if len(output) > 1048576:
+                        raise ValueError(f"{name}: ответ больше 1 МиБ")
+                if proc.wait(timeout=max(0, deadline - time.monotonic())):
+                    raise ValueError(f"{name}: код завершения {proc.returncode}")
+            except subprocess.TimeoutExpired:
+                raise ValueError(f"{name}: превышено время ожидания") from None
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
     try:
-        result = subprocess.run(
-            tools[name], input=payload, capture_output=True, timeout=timeout,
-            encoding="utf-8", cwd=Path(tools[name][1]).parent,
-            env={"PATH": os.defpath, "LANG": "C.UTF-8"},
-        )
-    except subprocess.TimeoutExpired:
-        raise ValueError(f"{name}: превышено время ожидания") from None
-    if result.returncode:
-        raise ValueError(f"{name}: код завершения {result.returncode}")
-    try:
-        return decode(result.stdout)
+        return decode(output.decode("utf-8"))
     except ValueError:
         raise ValueError(f"{name}: ожидался один документ JSON") from None
 

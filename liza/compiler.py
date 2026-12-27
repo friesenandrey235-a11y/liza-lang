@@ -62,7 +62,13 @@ class Compiler:
             else:
                 self.emit(n, "LOAD", self.resolve(n))
         elif op == "for":
-            self.visit(args[0])
+            source = args[0]
+            if source.op == "call" and source.value == "range" and len(source.children) == 2:
+                for arg in source.children:
+                    self.visit(arg)
+                self.emit(source, "RANGE")
+            else:
+                self.visit(source)
             # Итератор хранится в кадре функции, стек остаётся чистым при return.
             iterator, item = self.slots, self.slots + 1
             self.slots += 2
