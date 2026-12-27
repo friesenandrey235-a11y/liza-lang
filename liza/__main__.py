@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser(prog="liza", description="Язык Liza · Developing Lab",
         epilog="Также: liza repl | liza lsp | liza pkg --help | liza --version")
     parser.add_argument("--version", action="version", version=f"Liza {__version__}")
-    parser.add_argument("mode", choices=["run", "check", "tokens", "ast", "code", "trace", "asm", "serve"])
+    parser.add_argument("mode", choices=["new", "run", "test", "check", "tokens", "ast", "code", "trace", "asm", "serve"])
     parser.add_argument("file", type=Path)
     parser.add_argument("--tool", action="append", default=[], metavar="ИМЯ=ФАЙЛ")
     parser.add_argument("--limit", type=int, help="Максимальное число команд ВМ")
@@ -40,11 +40,17 @@ def main():
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit должен быть положительным")
+    if args.mode == "test" and (args.tool or args.data_dir or args.db):
+        parser.error("test выполняет чистые функции без инструментов, файлов и баз")
     if args.ollama and args.mode != "run":
         parser.error("--ollama разрешён только для run")
     if args.mode == "serve" and (args.tool or args.data_dir or not 0 <= args.port <= 65535):
         parser.error("serve требует порт 0..65535 и не допускает --tool или --data-dir")
     try:
+        if args.mode == "new":
+            from .project import create
+            create(args.file)
+            return 0
         source = args.file.read_text(encoding="utf-8")
         if args.mode == "tokens":
             for t in lex(source):
@@ -55,7 +61,10 @@ def main():
             print(*tree(ast), sep="\n")
             return 0
         program = build(ast, ARITIES)
-        if args.mode == "serve":
+        if args.mode == "test":
+            from .testing import run_tests
+            return run_tests(program, args.limit)
+        elif args.mode == "serve":
             from .web import serve
             serve(program, args.db, args.port, args.limit)
         elif args.mode == "code":

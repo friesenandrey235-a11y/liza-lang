@@ -1,0 +1,23 @@
+import "std/math";
+import "std/graph";
+
+fn test_gcd() {
+    assert_eq(gcd(-18, 24), 6);
+    assert_eq(gcd(7, 0), 7);
+}
+
+fn test_graph_cycle() {
+    λedges := [["A","B"], ["B","C"], ["C","A"]];
+    assert_eq(reachable(λedges, "A"), {"A","B","C"});
+}
+
+fn test_json() {
+    λrecord := {"title":"Учиться", "done":false};
+    assert_eq(json_decode(json_encode(λrecord)), λrecord);
+}
+
+fn test_loop() {
+    λresult := 0;
+    for i in range(1, 5) { λresult = λresult + i; }
+    assert_eq(λresult, 10);
+}

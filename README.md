@@ -1,4 +1,4 @@
-# Liza 0.9.0 · Developing Lab
+# Liza 1.0.0 · Developing Lab
 
 Учебный язык для серверной разработки, математики и совместной работы программ. Реализация на Python 3.10+, собственный компилятор и виртуальная машина. Начните с терминала в корне проекта. Для самого языка достаточно Python без дополнительных пакетов.
 
@@ -25,6 +25,20 @@ LIZA_HOME="$PWD"
 liza() { "$LIZA_HOME/liza-cli" "$@"; }
 ~~~
 
+## С чего начать
+
+Полная книга для чтения без сети находится в файле docs/Liza-1.0.html. Скачайте исходники и откройте этот файл в браузере.
+
+[Введение в язык](docs/INTRODUCTION.md) · [Открыть справочник](docs/LANGUAGE.md) · [Границы 1.0](docs/RELEASE.md) · [Apache 2.0](LICENSE)
+
+~~~sh
+./liza-cli new notes
+./liza-cli test notes/checks.liza
+./liza-cli serve notes/main.liza --db notes/notes.sqlite3
+~~~
+
+Откройте http://127.0.0.1:8080/notes. Остановите сервер через Ctrl+C перед запуском следующего примера. Команда new создаёт новый каталог и отказывается изменять существующий.
+
 ## Локальный веб-сервер
 
 ~~~sh
@@ -44,6 +58,9 @@ liza() { "$LIZA_HOME/liza-cli" "$@"; }
 
 | Файл | Что проверить |
 |---|---|
+| [checks](examples/checks.liza) | Тесты на языке Liza, режим test |
+| [shop](examples/shop/main.liza) | Локальная библиотека и liza.lock |
+| [assistant](examples/assistant.liza) | ИИ по явному выбору модели через --ollama |
 | [first](examples/first.liza) | Приоритет умножения, 14 |
 | [math](examples/math.liza) | Множества, корень, синус, факториал |
 | [matrix](examples/matrix.liza) | Матрица на вектор, [17, 39] |

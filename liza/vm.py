@@ -47,7 +47,14 @@ def trim(text):
     return text.strip()
 
 
+def assert_eq(actual, expected):
+    if actual != expected:
+        raise ValueError(f"Получено {display(actual)}, ожидалось {display(expected)}")
+    return True
+
+
 FUNCTIONS = {
+    "assert_eq": (2, assert_eq),
     "response": (2, lambda status, body: {"status": status, "body": body}),
     "object": (0, dict), "json_encode": (1, encode), "json_decode": (1, decode),
     "get": (3, get_field),
