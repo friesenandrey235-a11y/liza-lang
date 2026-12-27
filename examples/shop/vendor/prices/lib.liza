@@ -1,0 +1,4 @@
+# Цены в копейках. Скидка в целых процентах.
+fn discounted(amount, percent) {
+    return div(amount * (100 - percent), 100);
+}

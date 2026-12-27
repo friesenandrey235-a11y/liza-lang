@@ -1,6 +1,7 @@
 """Статическое связывание функций из локальных и стандартных модулей."""
 from pathlib import Path
 
+from .packages import inside, verify
 from .frontend import Error, Node, Parser, lex
 
 STD = Path(__file__).resolve().parent / "stdlib"
@@ -10,8 +11,10 @@ def load(file, source=None):
     root = Path(file).resolve()
     seen, active = set(), set()
     nodes = []
+    packages = None
 
     def visit(path, at=None):
+        nonlocal packages
         if path in active:
             raise Error(at, f"Циклический импорт {path.name}")
         if path in seen:
@@ -22,7 +25,18 @@ def load(file, source=None):
         for node in ast.children:
             if node.op == "import":
                 target = node.value
-                if target.startswith("std/"):
+                if target.startswith("pkg/"):
+                    if path != root:
+                        raise Error(node.pos, "Импорт пакета доступен в главном файле")
+                    try:
+                        if packages is None:
+                            packages = verify(root.parent)
+                        entry = packages[target[4:]]
+                        base = inside(root.parent, entry["path"])
+                        rel = entry["entry"]
+                    except (KeyError, ValueError, OSError) as exc:
+                        raise Error(node.pos, f"Пакет {target}: {exc}") from None
+                elif target.startswith("std/"):
                     base, rel = STD, target[4:] + ".liza"
                 else:
                     base, rel = path.parent, target

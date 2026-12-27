@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "prices": "vendor/prices"
+  },
+  "entry": "main.liza",
+  "name": "shop",
+  "version": "0.1.0"
+}

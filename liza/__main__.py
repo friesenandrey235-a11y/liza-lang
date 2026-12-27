@@ -12,6 +12,13 @@ from .vm import ARITIES, execute
 
 
 def main():
+    if sys.argv[1:2] == ["pkg"]:
+        from .packages import main as package_command
+        try:
+            return package_command(sys.argv[2:])
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"Liza: {error}", file=sys.stderr)
+            return 1
     if sys.argv[1:] == ["lsp"]:
         from .lsp import main as language_server
         return language_server()

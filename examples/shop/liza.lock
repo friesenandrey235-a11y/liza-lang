@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "packages": {
+    "prices": {
+      "entry": "lib.liza",
+      "files": {
+        "lib.liza": "b49a4b521b5d9feeba100d9ec1c9f86be92e1d82051d9fe9568aa88698711c6c"
+      },
+      "path": "vendor/prices",
+      "version": "0.1.0"
+    }
+  }
+}
