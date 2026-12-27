@@ -9,6 +9,7 @@ class Program(dict):
     def __init__(self):
         super().__init__()
         self.contracts = {}
+        self.signatures = {}
 
 
 @dataclass
@@ -60,6 +61,19 @@ class Compiler:
                 self.emit(n, "PI")
             else:
                 self.emit(n, "LOAD", self.resolve(n))
+        elif op == "for":
+            self.visit(args[0])
+            # Итератор хранится в кадре функции, стек остаётся чистым при return.
+            iterator, item = self.slots, self.slots + 1
+            self.slots += 2
+            self.emit(n, "ITER", iterator)
+            start = len(self.code)
+            next_item = self.emit(n, "NEXT")
+            self.scopes.append({v: item})
+            self.visit(args[1])
+            self.scopes.pop()
+            self.emit(n, "JUMP", start)
+            next_item.arg = (iterator, item, len(self.code))
         elif op in ("while", "if"):
             start = len(self.code)
             self.visit(args[0])
@@ -74,6 +88,11 @@ class Compiler:
                 end.arg = len(self.code)
             else:
                 skip.arg = len(self.code)
+        elif op == "binary" and v == "??":
+            self.visit(args[0])
+            done = self.emit(n, "KEEP_VALUE")
+            self.visit(args[1])
+            done.arg = len(self.code)
         elif op == "binary" and v in ("&&", "||"):
             self.visit(args[0])
             self.emit(n, "BOOL")
@@ -117,6 +136,7 @@ def build(ast, builtins):
                 raise Error(n.pos, f"Повтор имени функции {name}")
             arities[name] = len(params)
             sections[name] = (params, n.children[0])
+            program.signatures[name] = len(params)
     for name, (params, body) in sections.items():
         compiler = Compiler(arities, params, name != "<main>")
         compiler.visit(body)

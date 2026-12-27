@@ -35,6 +35,7 @@ BINARY = {
 }
 UNARY = {"-": op.neg, "+": op.pos, "!": op.not_, "√": math.sqrt}
 FUNCTIONS = {
+    "response": (2, lambda status, body: {"status": status, "body": body}),
     "object": (0, dict), "json_encode": (1, encode), "json_decode": (1, decode),
     "get": (3, lambda obj, key, fallback: obj.get(key, fallback)),
     "is_string": (1, lambda x: isinstance(x, str)),
@@ -50,9 +51,12 @@ ARITIES.update(DATA_ARITIES)
 ARITIES.update(print=1, tool=2)
 
 
-def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0, data=None):
+def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0, data=None,
+            entry="<main>", arguments=()):
     stack, frames = [], []
-    name, ip, env = "<main>", start_ip, {} if env is None else env
+    name, ip = entry, start_ip
+    if env is None:
+        env = dict(enumerate(arguments))
     steps = 0
     functions = {k: v[1] for k, v in FUNCTIONS.items()}
     data = data or Data()
@@ -89,6 +93,20 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                 right, left = stack.pop(), stack.pop()
                 fn = op.getitem if code == "INDEX" else BINARY[arg]
                 stack.append(fn(left, right))
+            elif code == "ITER":
+                env[arg] = iter(stack.pop())
+            elif code == "NEXT":
+                iterator, item, end = arg
+                try:
+                    env[item] = next(env[iterator])
+                except StopIteration:
+                    del env[iterator]
+                    ip = end
+            elif code == "KEEP_VALUE":
+                if stack[-1] is not None:
+                    ip = arg
+                else:
+                    stack.pop()
             elif code == "JUMP":
                 ip = arg
             elif code == "IF_FALSE":
@@ -119,7 +137,7 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                     name, ip, env = arg[0], 0, dict(enumerate(values))
             elif code == "RETURN":
                 if not frames:
-                    return steps
+                    return steps if entry == "<main>" else stack.pop()
                 name, ip, env = frames.pop()
             else:
                 raise RuntimeError(code)

@@ -1,0 +1,4 @@
+fn handle(λrequest) {
+    λname := get(λrequest.query, "name", "мир");
+    return response(200, {"message": "Привет, " + λname + "!"});
+}

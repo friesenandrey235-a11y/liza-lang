@@ -1,0 +1,133 @@
+"""Локальный учебный HTTP-сервер. Один запрос — одна ВМ и транзакция."""
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import sys
+from urllib.parse import parse_qsl, unquote, urlsplit
+
+from .data import Data, decode, encode
+from .frontend import Error
+from .vm import execute
+
+MAX_BODY = 65536
+
+
+class Reject(Exception):
+    def __init__(self, status, message):
+        self.status, self.message = status, message
+
+
+class Application:
+    def __init__(self, program, db, limit):
+        if program.signatures.get("handle") != 1:
+            raise ValueError("Нужна функция fn handle(request) с одним параметром")
+        self.program = program
+        self.db = db
+        self.limit = 100000 if limit is None else limit
+
+    def initialize(self):
+        with Data(self.db) as data:
+            execute(self.program, data=data, limit=self.limit)
+
+    def dispatch(self, request):
+        with Data(self.db) as data:
+            result = execute(self.program, data=data, limit=self.limit,
+                             entry="handle", arguments=(request,))
+            if not isinstance(result, dict) or "body" not in result:
+                raise ValueError("Ожидался response(status, body)")
+            status = result.get("status")
+            if type(status) is not int or not (200 <= status <= 599) or status in (204, 205, 304):
+                raise ValueError("Недопустимый статус JSON-ответа")
+            if status >= 400:
+                raise Reject(status, result["body"])
+            return status, encode(result["body"]).encode("utf-8")
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "LizaDev"
+    sys_version = ""
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(5)
+
+    def log_message(self, *args):
+        pass  # не журналируем query string
+
+    def read_request(self):
+        port = self.server.server_port
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        host = self.headers.get("Host")
+        if host not in hosts or len(self.headers.get_all("Host", [])) != 1:
+            raise Reject(403, "Invalid host")
+        if self.headers.get("Origin", "http://" + host) != "http://" + host:
+            raise Reject(403, "Cross-origin request denied")
+        if "Transfer-Encoding" in self.headers:
+            raise Reject(400, "Transfer encoding not supported")
+        values = self.headers.get_all("Content-Length", ["0"])
+        if len(values) != 1 or not values[0].isascii() or not values[0].isdigit():
+            raise Reject(400, "Invalid Content-Length")
+        length = int(values[0])
+        if length > MAX_BODY:
+            raise Reject(413, "Body too large")
+        body = None
+        if length:
+            if self.headers.get_content_type() != "application/json":
+                raise Reject(415, "Expected application/json")
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise Reject(400, "Incomplete body")
+            body = decode(raw.decode("utf-8"))
+            encode(body).encode("utf-8")  # отвергаем одиночные суррогаты
+        target = urlsplit(self.path)
+        path = unquote(target.path, errors="strict")
+        query = dict(parse_qsl(target.query, keep_blank_values=True, max_num_fields=50,
+                               errors="strict"))
+        return {"method": self.command, "path": path, "parts": path.strip("/").split("/"),
+                "query": query, "body": body}
+
+    def handle_api(self):
+        try:
+            try:
+                request = self.read_request()
+            except (ValueError, RecursionError, TimeoutError):
+                raise Reject(400, "Invalid request or JSON") from None
+            status, payload = self.server.app.dispatch(request)
+        except Reject as error:
+            status = error.status
+            body = error.message
+            try:
+                payload = encode({"error": body} if isinstance(body, str) else body).encode("utf-8")
+            except (ValueError, TypeError, RecursionError):
+                status, payload = 500, b'{"error":"Invalid response"}'
+        except (Error, ValueError, TypeError, RecursionError) as error:
+            print(f"Liza HTTP: {error}", file=sys.stderr)
+            status, payload = 500, b'{"error":"Handler failed"}'
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_api
+
+
+def server(program, db=None, port=0, limit=None):
+    app = Application(program, db, limit)
+    httpd = HTTPServer(("127.0.0.1", port), Handler)
+    try:
+        app.initialize()
+    except BaseException:
+        httpd.server_close()
+        raise
+    httpd.app = app
+    return httpd
+
+
+def serve(program, db, port, limit):
+    with server(program, db, port, limit) as httpd:
+        print(f"Liza · http://127.0.0.1:{httpd.server_port} · Ctrl+C для выхода", flush=True)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass

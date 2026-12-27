@@ -29,11 +29,11 @@ class Node:
 PATTERN = re.compile(
     r'#[^\n]*|//[^\n]*|[ \t\r\n]+|"(?:(?:\\[^\n])|[^"\\\n])*"'
     r'|[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|[^\W\d]\w*'
-    r'|:=|:|[.]|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
+    r'|:=|:|[.]|[?][?]|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
 )
 ALIASES = dict(zip("≤≥≠×÷∧∨¬", ("<=", ">=", "!=", "*", "/", "&&", "||", "!")))
 PREC = {
-    "||": 1, "&&": 2, "==": 3, "!=": 3, "<": 3, ">": 3,
+    "??": 1, "||": 1, "&&": 2, "==": 3, "!=": 3, "<": 3, ">": 3,
     "<=": 3, ">=": 3, "∈": 3, "∉": 3, "∪": 4, "∖": 4,
     "+": 4, "-": 4, "*": 5, "/": 5, "%": 5, "∩": 5, "^": 7
 }
@@ -133,6 +133,11 @@ class Parser:
 
     def statement(self):
         t = self.tok
+        if t.text == "for" and self.tokens[self.i+1].text.isidentifier():
+            self.take()
+            name = self.name()
+            self.take("in")
+            return Node("for", t, name, (self.expr(), self.block()))
         if t.text in ("if", "while"):
             self.take()
             children = (self.expr(), self.block())

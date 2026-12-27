@@ -1,0 +1,5 @@
+λtasks := [{"title": "HTTP"}, {"title": "SQL", "status": "done"}];
+for λtask in λtasks {
+    λstatus := get(λtask, "status", null) ?? "open";
+    print(λtask.title + " — " + λstatus);
+}

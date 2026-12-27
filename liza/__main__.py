@@ -18,18 +18,20 @@ def main():
         return 0
     parser = argparse.ArgumentParser(prog="liza", description="Язык Liza · Developing Lab")
     parser.add_argument("--version", action="version", version=f"Liza {__version__}")
-    parser.add_argument("mode", choices=["run", "check", "tokens", "ast", "code", "trace", "asm"])
+    parser.add_argument("mode", choices=["run", "check", "tokens", "ast", "code", "trace", "asm", "serve"])
     parser.add_argument("file", type=Path)
     parser.add_argument("--tool", action="append", default=[], metavar="ИМЯ=ФАЙЛ")
     parser.add_argument("--limit", type=int, help="Максимальное число команд ВМ")
     parser.add_argument("--db", type=Path, help="Файл SQLite")
     parser.add_argument("--data-dir", type=Path, help="Каталог для текстовых файлов")
+    parser.add_argument("--port", type=int, default=8080, help="Порт localhost для serve")
     args = parser.parse_args()
+    if args.mode == "serve" and (args.tool or args.data_dir or not 0 <= args.port <= 65535):
+        parser.error("serve требует порт 0..65535 и не допускает --tool или --data-dir")
     try:
         source = args.file.read_text(encoding="utf-8")
-        tokens = list(lex(source))
         if args.mode == "tokens":
-            for t in tokens:
+            for t in lex(source):
                 print(f"{t.line}:{t.col}  {t.text}")
             return 0
         ast = load(args.file, source)
@@ -37,7 +39,10 @@ def main():
             print(*tree(ast), sep="\n")
             return 0
         program = build(ast, ARITIES)
-        if args.mode == "code":
+        if args.mode == "serve":
+            from .web import serve
+            serve(program, args.db, args.port, args.limit)
+        elif args.mode == "code":
             print(*listing(program), sep="\n")
         elif args.mode == "asm":
             from .native import assembly

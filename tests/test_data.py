@@ -46,3 +46,17 @@ class Storage(unittest.TestCase):
                 for s in ["ATTACH ':memory:' AS another", "PRAGMA database_list", "COMMIT"]:
                     with self.assertRaises(ValueError):
                         data.sql(s, [])
+
+    def test_loops(self):
+        self.assertEqual(run('''
+            fn first(xs) { for x in xs { return x; } }
+            let n = 0;
+            for row in [[1, 2], [], [3]] { for x in row { n = n + x; } }
+            print(n + first([4,5])); print(first([]) ?? 7);
+        '''), ["10", "7"])
+        with self.assertRaises(Error):
+            run("for n in [] {} print(n);")
+
+    def test_fallback(self):
+        self.assertEqual(run('print(0 ?? 3); print(false ?? (1/0)); print(null ?? "ok");'),
+                         ["0", "false", "ok"])

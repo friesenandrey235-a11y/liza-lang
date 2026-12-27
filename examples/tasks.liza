@@ -1,0 +1,63 @@
+# Верхний уровень исполняется один раз при запуске.
+sql("CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','done')))", []);
+
+fn valid_status(value) {
+    return value == "open" || value == "done";
+}
+
+fn collection(λreq) {
+    if λreq.method == "GET" {
+        λstatus := get(λreq.query, "status", null);
+        if λstatus == null {
+            return response(200, sql("SELECT * FROM tasks ORDER BY id", []));
+        }
+        if !valid_status(λstatus) { return response(400, "Unknown status"); }
+        return response(200, sql("SELECT * FROM tasks WHERE status = ? ORDER BY id", [λstatus]));
+    }
+
+    if λreq.method == "POST" {
+        if !is_object(λreq.body) { return response(400, "Expected an object"); }
+        λtitle := get(λreq.body, "title", null);
+        if !is_string(λtitle) { return response(400, "Expected a title"); }
+        λtitle = trim(λtitle);
+        if len(λtitle) == 0 || len(λtitle) > 200 {
+            return response(400, "Title length must be 1..200");
+        }
+        λnew := sql("INSERT INTO tasks(title,status) VALUES (?, 'open')", [λtitle]);
+        return response(201, sql("SELECT * FROM tasks WHERE id = ?", [λnew.last_id])[0]);
+    }
+    return response(405, "Expected GET or POST");
+}
+
+fn handle(λreq) {
+    if λreq.path == "/" { return response(200, {"service":"Liza Tasks"}); }
+    if λreq.path == "/stats" && λreq.method == "GET" {
+        λdone := 0;
+        λtotal := 0;
+        for λgroup in sql("SELECT status, COUNT(*) AS n FROM tasks GROUP BY status", []) {
+            λtotal = λtotal + λgroup.n;
+            if λgroup.status == "done" { λdone = λgroup.n; }
+        }
+        return response(200, {"total": λtotal, "done": λdone, "open": λtotal - λdone});
+    }
+    if λreq.path == "/tasks" { return collection(λreq); }
+    if len(λreq.parts) ≠ 2 || λreq.parts[0] ≠ "tasks" {
+        return response(404, "Unknown route");
+    }
+    λid := λreq.parts[1];
+    λrows := sql("SELECT * FROM tasks WHERE CAST(id AS TEXT) = ?", [λid]);
+    if len(λrows) == 0 { return response(404, "Task not found"); }
+    if λreq.method == "GET" { return response(200, λrows[0]); }
+    if λreq.method == "PATCH" {
+        if !is_object(λreq.body) { return response(400, "Expected an object"); }
+        λstatus := get(λreq.body, "status", null);
+        if !valid_status(λstatus) { return response(400, "Unknown status"); }
+        sql("UPDATE tasks SET status = ? WHERE id = ?", [λstatus, λid]);
+        return response(200, sql("SELECT * FROM tasks WHERE id = ?", [λid])[0]);
+    }
+    if λreq.method == "DELETE" {
+        sql("DELETE FROM tasks WHERE id = ?", [λid]);
+        return response(200, {"deleted": λrows[0].id});
+    }
+    return response(405, "Expected GET, PATCH or DELETE");
+}
