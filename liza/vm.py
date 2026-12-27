@@ -3,6 +3,7 @@ import json
 import math
 import operator as op
 
+from .ai import generate
 from .bridge import invoke, checked
 from .frontend import Error
 from .data import Data, DATA_ARITIES, encode, decode
@@ -48,11 +49,11 @@ FUNCTIONS = {
 }
 ARITIES = {name: pair[0] for name, pair in FUNCTIONS.items()}
 ARITIES.update(DATA_ARITIES)
-ARITIES.update(print=1, tool=2)
+ARITIES.update(print=1, tool=2, ai=1)
 
 
 def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0, data=None,
-            entry="<main>", arguments=()):
+            entry="<main>", arguments=(), model=None):
     stack, frames = [], []
     name, ip = entry, start_ip
     if env is None:
@@ -62,6 +63,7 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
     data = data or Data()
     functions.update({key: getattr(data, key) for key in DATA_ARITIES})
     functions["print"] = lambda x: output(display(x))
+    functions["ai"] = lambda prompt: generate(model, prompt)
     functions["tool"] = lambda key, data: invoke(tools or {}, key, data)
     for key, contract in program.contracts.items():
         functions[key] = lambda data, k=key, c=contract: checked(tools or {}, k, data, c)

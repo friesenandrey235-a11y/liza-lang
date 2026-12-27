@@ -35,7 +35,10 @@ def main():
     parser.add_argument("--db", type=Path, help="Файл SQLite")
     parser.add_argument("--data-dir", type=Path, help="Каталог для текстовых файлов")
     parser.add_argument("--port", type=int, default=8080, help="Порт localhost для serve")
+    parser.add_argument("--ollama", metavar="МОДЕЛЬ", help="Включить ai() для run")
     args = parser.parse_args()
+    if args.ollama and args.mode != "run":
+        parser.error("--ollama разрешён только для run")
     if args.mode == "serve" and (args.tool or args.data_dir or not 0 <= args.port <= 65535):
         parser.error("serve требует порт 0..65535 и не допускает --tool или --data-dir")
     try:
@@ -62,7 +65,7 @@ def main():
         else:
             trace = (lambda s: print(s, file=sys.stderr)) if args.mode == "trace" else None
             with Data(args.db, args.data_dir) as data:
-                execute(program, register(args.tool), args.limit, trace=trace, data=data)
+                execute(program, register(args.tool), args.limit, trace=trace, data=data, model=args.ollama)
         return 0
     except Error as exc:
         p = exc.pos

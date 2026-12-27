@@ -31,7 +31,7 @@
 
 ~~~sh
 mkdir -p "$HOME/.vscode/extensions"
-ln -s "$PWD/editors/liza-language" "$HOME/.vscode/extensions/developing-lab.liza-language-0.7.0"
+ln -s "$PWD/editors/liza-language" "$HOME/.vscode/extensions/developing-lab.liza-language-0.8.0"
 ~~~
 
 Источники по [задачам](https://code.visualstudio.com/docs/debugtest/tasks) и [TextMate-грамматикам](https://code.visualstudio.com/api/language-extensions/syntax-highlight-guide).
