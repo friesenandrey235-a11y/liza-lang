@@ -29,7 +29,7 @@ class Node:
 PATTERN = re.compile(
     r'#[^\n]*|//[^\n]*|[ \t\r\n]+|"(?:(?:\\[^\n])|[^"\\\n])*"'
     r'|[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|[^\W\d]\w*'
-    r'|:=|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
+    r'|:=|:|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
 )
 ALIASES = dict(zip("≤≥≠×÷∧∨¬", ("<=", ">=", "!=", "*", "/", "&&", "||", "!")))
 PREC = {
@@ -102,6 +102,16 @@ class Parser:
                     raise Error(t, "Ожидался путь модуля")
                 self.take(";")
                 nodes.append(Node("import", t, target.value))
+            elif self.tok.text == "external" and self.tokens[self.i+1].text.isidentifier():
+                t = self.take()
+                name = self.name()
+                self.take("(")
+                incoming = self.name()
+                self.take(")")
+                self.take(":")
+                outgoing = self.name()
+                self.take(";")
+                nodes.append(Node("external", t, (name, incoming, outgoing)))
             elif self.tok.text == "fn":
                 t = self.take()
                 name = self.name()

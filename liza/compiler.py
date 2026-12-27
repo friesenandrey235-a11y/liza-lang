@@ -2,6 +2,13 @@
 from dataclasses import dataclass
 
 from .frontend import Error, Token
+from .bridge import TYPES
+
+
+class Program(dict):
+    def __init__(self):
+        super().__init__()
+        self.contracts = {}
 
 
 @dataclass
@@ -38,7 +45,7 @@ class Compiler:
             self.scopes.pop()
         elif op == "import":
             raise Error(n.pos, "import доступен в файлах .liza")
-        elif op == "fn":
+        elif op in ("fn", "external"):
             return  # отдельная секция, компилируется в build
         elif op in ("let", "assign"):
             self.visit(args[0])
@@ -93,14 +100,23 @@ class Compiler:
 def build(ast, builtins):
     arities = dict(builtins)
     sections = {"<main>": ((), ast)}
+    program = Program()
     for n in ast.children:
+        if n.op == "external":
+            name, incoming, outgoing = n.value
+            if name in arities:
+                raise Error(n.pos, f"Повтор имени функции {name}")
+            for kind in (incoming, outgoing):
+                if kind not in TYPES:
+                    raise Error(n.pos, f"Неизвестный тип {kind}")
+            arities[name] = 1
+            program.contracts[name] = (incoming, outgoing)
         if n.op == "fn":
             name, params = n.value
             if name in arities:
                 raise Error(n.pos, f"Повтор имени функции {name}")
             arities[name] = len(params)
             sections[name] = (params, n.children[0])
-    program = {}
     for name, (params, body) in sections.items():
         compiler = Compiler(arities, params, name != "<main>")
         compiler.visit(body)

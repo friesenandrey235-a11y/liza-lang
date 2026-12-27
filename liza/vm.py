@@ -3,7 +3,7 @@ import json
 import math
 import operator as op
 
-from .bridge import invoke
+from .bridge import invoke, checked
 from .frontend import Error
 
 
@@ -50,6 +50,8 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
     functions = {k: v[1] for k, v in FUNCTIONS.items()}
     functions["print"] = lambda x: output(display(x))
     functions["tool"] = lambda key, data: invoke(tools or {}, key, data)
+    for key, contract in program.contracts.items():
+        functions[key] = lambda data, k=key, c=contract: checked(tools or {}, k, data, c)
     while True:
         ins = program[name][ip]
         code, arg = ins.op, ins.arg

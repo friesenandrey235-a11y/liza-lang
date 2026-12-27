@@ -1,5 +1,6 @@
 """Вызов только явно зарегистрированных пользователем программ."""
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -36,10 +37,37 @@ def invoke(tools, name, data, timeout=5):
     if result.returncode:
         raise ValueError(f"{name}: код завершения {result.returncode}")
     try:
-        return json.loads(result.stdout, parse_constant=invalid_number)
+        return decode(result.stdout)
     except ValueError:
         raise ValueError(f"{name}: ожидался один документ JSON") from None
 
 
 def invalid_number(value):
     raise ValueError(value)
+
+
+def finite(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("Число вне диапазона")
+    return value
+
+
+def decode(text):
+    return json.loads(text, parse_constant=invalid_number, parse_float=finite)
+
+
+TYPES = {
+    "integer": (int,), "number": (int, float), "boolean": (bool,),
+    "string": (str,), "array": (list,), "object": (dict,), "nil": (type(None),)
+}
+
+
+def checked(tools, name, value, contract):
+    incoming, outgoing = contract
+    if type(value) not in TYPES[incoming]:
+        raise ValueError(f"{name}: ожидался вход {incoming}")
+    result = invoke(tools, name, value)
+    if type(result) not in TYPES[outgoing]:
+        raise ValueError(f"{name}: ожидался выход {outgoing}")
+    return result
