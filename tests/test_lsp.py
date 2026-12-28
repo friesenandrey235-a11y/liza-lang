@@ -34,3 +34,27 @@ class LanguageServer(unittest.TestCase):
         names = {item["label"] for item in read(stream)["result"]}
         self.assertTrue({"sql", "double", "for"} <= names)
         self.assertIsNone(read(stream)["result"])
+
+    def test_route_definition(self):
+        root = ROOT / "liza/templates/api"
+        entry = root / "main.liza"
+        source = entry.read_text()
+        line = next(i for i, text in enumerate(source.splitlines()) if "show_task" in text)
+        position = {"line": line, "character": source.splitlines()[line].index("show_task")}
+        uri = entry.as_uri()
+        frames = [
+            {"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "text": source}}},
+            {"id": 2, "method": "textDocument/definition",
+             "params": {"textDocument": {"uri": uri}, "position": position}},
+        ]
+        payload = bytearray()
+        for msg in frames:
+            raw = json.dumps(msg).encode()
+            payload.extend(f"Content-Length: {len(raw)}\r\n\r\n".encode() + raw)
+        stream = io.BytesIO(subprocess.check_output([ROOT / "liza-cli", "lsp"],
+                                                    input=payload, timeout=4))
+        self.assertEqual(read(stream)["params"]["diagnostics"], [])
+        result = read(stream)["result"]
+        controller = root / "controllers.liza"
+        self.assertEqual(result["uri"], controller.as_uri())
+        self.assertIn("fn show_task", controller.read_text().splitlines()[result["range"]["start"]["line"]])

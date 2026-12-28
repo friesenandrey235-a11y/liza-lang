@@ -48,7 +48,7 @@ fn test_invalid_title() {
 '''
 
 
-def create(folder):
+def create(folder, *, api=False):
     if not valid_name(folder.name):
         raise ValueError("Имя каталога должно соответствовать [a-z][a-z0-9_-]*")
     manifest = {"name": folder.name, "version": "0.1.0",
@@ -62,6 +62,12 @@ def create(folder):
                      "затем liza serve main.liza --db notes.sqlite3. Вызовите GET /notes "
                      'или POST /notes с телом {"title":"Пример"} в формате JSON.\n'
     }
+    if api:
+        template = Path(__file__).parent / "templates" / "api"
+        del files["service.liza"]
+        for name in ("main.liza", "controllers.liza", "rules.liza", "checks.liza",
+                     "http_tests.liza", "requests.http", "README.md"):
+            files[name] = (template / name).read_text(encoding="utf-8")
     folder.mkdir(mode=0o700)
     for name, content in files.items():
         with (folder / name).open("x", encoding="utf-8") as out:

@@ -2,7 +2,7 @@
   "name": "liza-language",
   "displayName": "Liza · Developing Lab",
   "publisher": "developing-lab",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -36,10 +36,53 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Абсолютный путь к доверенному liza-cli. Перезагрузите окно после изменения."
+          "description": "Пусто — встроенная в VSIX Liza. Для своей сборки укажите абсолютный путь к liza-cli и перезагрузите окно."
         }
       }
-    }
+    },
+    "commands": [
+      {
+        "command": "liza.run",
+        "title": "Liza: Запустить файл",
+        "enablement": "editorLangId == liza",
+        "icon": "$(play)"
+      },
+      {
+        "command": "liza.check",
+        "title": "Liza: Проверить файл",
+        "enablement": "editorLangId == liza"
+      },
+      {
+        "command": "liza.routes",
+        "title": "Liza: Показать маршруты",
+        "enablement": "editorLangId == liza"
+      },
+      {
+        "command": "liza.test",
+        "title": "Liza: Запустить тесты",
+        "enablement": "editorLangId == liza"
+      },
+      {
+        "command": "liza.serve",
+        "title": "Liza: Локальный сервер с liza-demo.sqlite3",
+        "enablement": "editorLangId == liza"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "liza.run",
+          "when": "editorLangId == liza",
+          "group": "navigation"
+        }
+      ]
+    },
+    "snippets": [
+      {
+        "language": "liza",
+        "path": "./snippets.json"
+      }
+    ]
   },
   "main": "./extension.js",
   "activationEvents": [
@@ -50,5 +93,6 @@
       "supported": false
     }
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "description": "Liza 3.0, запуск программ, тесты, проверка и переход к определениям. Требуется Python 3.10+."
 }

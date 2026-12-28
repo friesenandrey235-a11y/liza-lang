@@ -19,4 +19,4 @@ packages = ["liza"]
 version = {attr = "liza.__version__"}
 
 [tool.setuptools.package-data]
-liza = ["stdlib/*.liza"]
+liza = ["stdlib/*.liza", "templates/api/*.liza", "templates/api/*.http", "templates/api/README.md"]

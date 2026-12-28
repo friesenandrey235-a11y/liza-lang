@@ -85,6 +85,9 @@ def main(argv):
     add.add_argument("path")
     sub.add_parser("lock")
     sub.add_parser("check")
+    sub.add_parser("list")
+    remove = sub.add_parser("remove")
+    remove.add_argument("name")
     args = parser.parse_args(argv)
     root = Path.cwd()
     if args.action == "init":
@@ -104,6 +107,15 @@ def main(argv):
             raise ValueError("Нужна новая прямая зависимость без вложенных пакетов")
         obj["dependencies"][name] = args.path
         write(root, MANIFEST, obj)
+    elif args.action == "remove":
+        obj = manifest(root)
+        if args.name not in obj["dependencies"]:
+            raise ValueError("Нет такой зависимости")
+        del obj["dependencies"][args.name]
+        write(root, MANIFEST, obj)
+    elif args.action == "list":
+        for name, package in sorted(verify(root).items()):
+            print(name, package["version"], package["path"])
     elif args.action == "lock":
         write(root, LOCK, snapshot(root))
     else:

@@ -1,12 +1,19 @@
 """Сборка из корня проекта: python3 tools/manual.py. Зависимость сборки: markdown-it-py."""
 from html import escape
 from pathlib import Path
+from urllib.parse import unquote
 import re
 from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parents[1]
 chapters = {
+    "docs/VSCODE.md": "Установка VS Code",
     "docs/INTRODUCTION.md": "Введение",
+    "docs/LIZA-2.md": "Объекты и функции",
+    "docs/LIZA-2.5.md": "От языка до журнала",
+    "docs/LIZA-3.md": "API в Liza 3.0",
+    "docs/WEB.md": "Liza Web",
+    "docs/AUDIT-1.0.md": "Аудит и план до 2.0",
     "docs/EDITORS.md": "Среда разработки",
     "docs/TUTORIAL.md": "От строки до процессора",
     "docs/BACKEND.md": "Серверная разработка",
@@ -21,7 +28,7 @@ sources, sections, navigation = {}, [], []
 
 
 def link(match):
-    target = match[1]
+    target = unquote(match[1])
     if target.startswith(("http:", "https:", "#")):
         return match[0]
     file = (path.parent / target).resolve().relative_to(ROOT).as_posix()
@@ -46,7 +53,7 @@ sections.insert(len(chapters), index)
 
 page = """<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Liza 1.0 · Введение в язык</title>
+<title>Liza 3.0 · Введение в язык</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f9f8f4;color:#1d292d;font:17px/1.65 system-ui,sans-serif}
 nav{background:#14282a;color:#f3f1df;position:fixed;inset:0 auto 0 0;width:278px;overflow:auto;padding:38px 22px}
@@ -66,7 +73,7 @@ li{margin:.5em 0}::selection{background:#dec18d;color:#192929}
 @media print{nav,button{display:none}main{margin:0;padding:0}article{break-before:page}pre{white-space:pre-wrap;color:black;background:white;border:1px solid #ccc}body{font-size:11pt}}
 </style><body><nav><strong>λ &nbsp;Liza</strong>""" + "".join(navigation) + """
 <a href="#files">Исходники и лицензия</a></nav><main>
-<header><small>DEVELOPING LAB · ИЗДАНИЕ 1.0</small><div>Liza</div><em>Введение в язык программирования</em>
+<header><small>DEVELOPING LAB · ИЗДАНИЕ 3.0</small><div>Liza</div><em>Введение в язык программирования</em>
 <p>От первого выражения и математических алгоритмов до собственного HTTP-приложения с SQLite.</p>
 <a href="#chapter1">Начать с первой программы →</a></header>""" + "".join(sections) + """
 </main><script>
@@ -82,5 +89,5 @@ const observer=new IntersectionObserver(entries=>{for (const e of entries) if(e.
 document.querySelectorAll('article').forEach(a=>observer.observe(a));
 </script></body></html>"""
 assert set(re.findall('href="#(.*?)"', page)) <= set(re.findall('id="(.*?)"', page))
-(ROOT / "docs/Liza-1.0.html").write_text(page, encoding="utf-8")
+(ROOT / "docs/Liza-3.0.html").write_text(page, encoding="utf-8")
 print(len(chapters), "глав,", len(sources), "приложений")

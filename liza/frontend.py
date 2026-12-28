@@ -24,12 +24,14 @@ class Node:
     pos: Token
     value: object = None
     children: tuple = ()
+    types: tuple = ()
+    mods: tuple = ()
 
 
 PATTERN = re.compile(
     r'#[^\n]*|//[^\n]*|[ \t\r\n]+|"(?:(?:\\[^\n])|[^"\\\n])*"'
     r'|[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|[^\W\d]\w*'
-    r'|:=|:|[.]|[?][?]|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π]'
+    r'|=>|:=|::|:|[.][.][.]|[?][.]|[.]|[?][?]|==|!=|<=|>=|&&|\|\||[-+*/%^=<>!;(),{}\[\]∪∩∈∉∖≤≥≠×÷∧∨¬√π?|]'
 )
 ALIASES = dict(zip("≤≥≠×÷∧∨¬", ("<=", ">=", "!=", "*", "/", "&&", "||", "!")))
 PREC = {
@@ -37,7 +39,7 @@ PREC = {
     "<=": 3, ">=": 3, "∈": 3, "∉": 3, "∪": 4, "∖": 4,
     "+": 4, "-": 4, "*": 5, "/": 5, "%": 5, "∩": 5, "^": 7
 }
-RESERVED = {"let", "fn", "return", "while", "if", "else", "true", "false", "null", "π"}
+RESERVED = {"let", "fn", "return", "while", "if", "else", "true", "false", "null", "π", "class", "new", "interface", "trait", "extends", "implements", "namespace", "try", "throw", "catch"}
 
 
 def lex(source, path=""):
@@ -92,10 +94,116 @@ class Parser:
             self.take(end)
         return tuple(items)
 
+    def annotation(self):
+        if not self.accept(":"):
+            return "any"
+        prefix = "?" if self.accept("?") else ""
+        typ = self.take()
+        if not typ.text.isidentifier():
+            raise Error(typ, "Ожидался тип")
+        parts = [prefix + typ.text]
+        while self.accept("|"):
+            parts.append(self.name())
+        return "|".join(parts)
+
+    def function(self, t, modifiers=(), anonymous=False):
+        name = "" if anonymous else self.name()
+        self.take("(")
+        def parameter():
+            return self.name(), self.annotation()
+        params = self.sequence(")", parameter)
+        names = tuple(p[0] for p in params)
+        if len(set(names)) != len(names):
+            raise Error(t, "Повтор параметра")
+        result = self.annotation()
+        if "abstract" in modifiers:
+            self.take(";")
+            body = ()
+        elif anonymous and self.accept("=>"):
+            body = (Node("return", t, children=(self.expr(),)),)
+        else:
+            body = (self.block(),)
+        return Node("closure" if anonymous else "fn", t, (name, names), body,
+                    (tuple(p[1] for p in params), result), modifiers)
+
+    def class_decl(self):
+        token = self.take()
+        kind = token.text
+        flags = ()
+        if kind in ("abstract", "final"):
+            flags = (kind,)
+            kind = self.take("class").text
+        name = self.name()
+        parent = None
+        interfaces = []
+        if kind == "class" and self.accept("extends"):
+            parent = self.name()
+        if kind != "trait" and self.accept("extends" if kind == "interface" else "implements"):
+            interfaces.append(self.name())
+            while self.accept(","):
+                interfaces.append(self.name())
+        self.take("{")
+        members = []
+        while not self.accept("}"):
+            t = self.tok
+            if kind == "class" and self.accept("use"):
+                members.append(Node("use", t, self.name()))
+                self.take(";")
+                continue
+            mods = []
+            while self.tok.text in ("public","protected","private","static","abstract","final"):
+                mods.append(self.take().text)
+            access = [m for m in mods if m in ("public","protected","private")]
+            if len(access) > 1 or len(set(mods)) != len(mods):
+                raise Error(t, "Конфликт модификаторов")
+            if not access:
+                mods.append("public")
+            if kind == "interface" and "abstract" not in mods:
+                mods.append("abstract")
+            if self.accept("fn"):
+                members.append(self.function(t, tuple(mods)))
+            else:
+                if kind == "interface" or any(m in mods for m in ("abstract","static","final")):
+                    raise Error(t, "Недопустимое поле")
+                self.accept("let")
+                field = self.name()
+                typ = self.annotation()
+                initial = (self.expr(),) if self.accept("=") else ()
+                self.take(";")
+                members.append(Node("field", t, field, initial, (typ,), tuple(mods)))
+        return Node(kind, token, (name, parent, tuple(interfaces)), tuple(members), mods=flags)
+
     def program(self):
         nodes = []
         while self.tok.text != "<EOF>":
-            if self.tok.text == "import" and self.tokens[self.i+1].text.startswith('"'):
+            if self.tok.text in ("class", "interface", "trait") or (
+                    self.tok.text in ("final", "abstract") and self.tokens[self.i+1].text == "class"):
+                nodes.append(self.class_decl())
+            elif self.accept("namespace"):
+                space = self.name()
+                self.take("{")
+                while not self.accept("}"):
+                    fn = self.function(self.take("fn"))
+                    nodes.append(Node("fn", fn.pos, (space + "::" + fn.value[0], fn.value[1]),
+                                      fn.children, fn.types))
+            elif self.tok.text == "route" and self.tokens[self.i+1].text.isidentifier():
+                t = self.take()
+                method = self.name()
+                path = self.take()
+                try:
+                    if not path.text.startswith('"'):
+                        raise ValueError
+                    pattern = json.loads(path.text)
+                    pattern.encode("utf-8")
+                except ValueError:
+                    raise Error(path, "Ожидалась строка пути") from None
+                self.take("=>")
+                action = self.name()
+                if self.accept("::"):
+                    action += "::" + self.name()
+                self.take(";")
+                nodes.append(Node("route", t, (method, pattern, action)))
+            elif self.tok.text == "import" and self.tokens[self.i+1].text.startswith('"'):
                 t = self.take()
                 target = self.expr()
                 if target.op != "const" or not isinstance(target.value, str):
@@ -112,14 +220,8 @@ class Parser:
                 outgoing = self.name()
                 self.take(";")
                 nodes.append(Node("external", t, (name, incoming, outgoing)))
-            elif self.tok.text == "fn":
-                t = self.take()
-                name = self.name()
-                self.take("(")
-                params = self.sequence(")", self.name)
-                if len(set(params)) != len(params):
-                    raise Error(t, "Повтор параметра")
-                nodes.append(Node("fn", t, (name, params), (self.block(),)))
+            elif self.tok.text == "fn" and self.tokens[self.i+1].text != "(":
+                nodes.append(self.function(self.take()))
             else:
                 nodes.append(self.statement())
         return Node("block", self.tokens[0], children=tuple(nodes))
@@ -133,6 +235,19 @@ class Parser:
 
     def statement(self):
         t = self.tok
+        if self.accept("throw"):
+            thrown = self.expr()
+            self.take(";")
+            return Node("throw", t, children=(thrown,))
+        if self.accept("try"):
+            body = self.block()
+            self.take("catch")
+            self.take("(")
+            key = self.name()
+            if key == "λthis":
+                raise Error(t, "Нельзя менять λthis")
+            self.take(")")
+            return Node("try", t, key, (body, self.block()))
         if t.text == "for" and self.tokens[self.i+1].text.isidentifier():
             self.take()
             name = self.name()
@@ -144,36 +259,57 @@ class Parser:
             if t.text == "if" and self.accept("else"):
                 children += (self.block(),)
             return Node(t.text, t, children=children)
-        if t.text.startswith("λ") and len(t.text) > 1 and self.tokens[self.i+1].text == ":=":
+        if t.text.startswith("λ") and len(t.text) > 1 and self.tokens[self.i+1].text in (":=", ":"):
             name = self.name()
+            typ = self.annotation()
             self.take(":=")
-            node = Node("let", t, name, (self.expr(),))
+            node = Node("let", t, name, (self.expr(),), (typ,))
         elif self.accept("let"):
             name = self.name()
+            typ = self.annotation()
             self.take("=")
-            node = Node("let", t, name, (self.expr(),))
+            node = Node("let", t, name, (self.expr(),), (typ,))
         elif self.accept("return"):
-            node = Node("return", t, children=(self.expr(),))
+            node = Node("return", t, children=(Node("const", t) if self.tok.text == ";" else self.expr(),))
         elif t.text != "<EOF>" and self.tokens[self.i + 1].text == "=":
             name = self.name()
             self.take("=")
             node = Node("assign", t, name, (self.expr(),))
         else:
-            node = Node("discard", t, children=(self.expr(),))
+            target = self.expr()
+            if self.accept("="):
+                if target.op != "index" or target.pos.text != ".":
+                    raise Error(t, "Ожидалось поле объекта")
+                node = Node("setfield", t, target.children[1].value, (target.children[0], self.expr()))
+            else:
+                node = Node("discard", t, children=(target,))
         self.take(";")
         return node
 
     def expr(self, minimum=1):
         t = self.take()
         s = t.text
-        if s == "(":
+        if s == "fn":
+            left = self.function(t, anonymous=True)
+        elif s == "new":
+            name = self.name()
+            self.take("(")
+            left = Node("new", t, name, self.sequence(")", self.expr))
+        elif s == "(":
             left = self.expr()
             self.take(")")
         elif s in ("-", "+", "!", "√"):
             left = Node("unary", t, s, (self.expr(6),))
-        elif s == "{" and self.tok.text.startswith('"') and self.tokens[self.i+1].text == ":":
+        elif s == "{" and (self.tok.text == "..." or
+                            (self.tok.text.startswith('"') and self.tokens[self.i+1].text == ":")):
             keys, values = [], []
             while True:
+                if self.accept("..."):
+                    keys.append(None)
+                    values.append(self.expr())
+                    if self.accept(","):
+                        continue
+                    break
                 key = self.take()
                 if not key.text.startswith('"'):
                     raise Error(key, "Ожидался строковый ключ")
@@ -199,7 +335,11 @@ class Parser:
             except ValueError:
                 raise Error(t, "Некорректный литерал") from None
         elif s == "π" or (s.isidentifier() and s not in RESERVED):
-            if self.accept("("):
+            if self.accept("::"):
+                method = self.name()
+                self.take("(")
+                left = Node("static", t, (s, method), self.sequence(")", self.expr))
+            elif self.accept("("):
                 left = Node("call", t, s, self.sequence(")", self.expr))
             else:
                 left = Node("var", t, s)
@@ -208,11 +348,15 @@ class Parser:
 
         compared = False
         while True:
-            if dot := self.accept("."):
+            if call := self.accept("("):
+                left = Node("invoke", call, children=(left,) + self.sequence(")", self.expr))
+                continue
+            if dot := self.accept(".") or self.accept("?."):
                 key = self.take()
                 if not key.text.isidentifier():
                     raise Error(key, "Ожидалось имя поля")
-                left = Node("index", dot, children=(left, Node("const", key, key.text)))
+                op = "optional" if dot.text == "?." else "index"
+                left = Node(op, dot, children=(left, Node("const", key, key.text)))
                 continue
             if index := self.accept("["):
                 key = self.expr()

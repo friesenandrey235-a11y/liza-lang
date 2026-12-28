@@ -1,0 +1,11 @@
+namespace Rules {
+    fn title(λtext: string|int): string {
+        if is_int(λtext) { return json_encode(λtext); }
+        if trim(λtext) == "" { throw {"field":"title"}; }
+        return trim(λtext);
+    }
+}
+for λvalue in [42, "  Liza  ", ""] {
+    try { print(Rules::title(λvalue)); }
+    catch (λerror) { print("Проверьте поле " + λerror.field); }
+}

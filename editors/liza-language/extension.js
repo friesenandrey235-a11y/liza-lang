@@ -4,9 +4,33 @@ const {spawn} = require('node:child_process');
 const path = require('node:path');
 
 function activate(context) {
-  const executable = vscode.workspace.getConfiguration('liza').get('executable');
-  if (!vscode.workspace.isTrusted || !executable || !path.isAbsolute(executable)) return;
-  const child = spawn(executable, ['lsp'], {stdio: ['pipe', 'pipe', 'inherit']});
+  if (!vscode.workspace.isTrusted) return;
+  const configured = vscode.workspace.getConfiguration('liza').get('executable');
+  if (configured && !path.isAbsolute(configured)) {
+    vscode.window.showErrorMessage('Liza: укажите абсолютный путь к liza-cli');
+    return;
+  }
+  const executable = configured || (process.platform === 'win32' ? 'python' : 'python3');
+  const prefix = configured ? [] : ['-I', path.join(__dirname, 'runtime', 'launch.py')];
+  for (const mode of ['run', 'check', 'routes', 'test', 'serve']) {
+    context.subscriptions.push(vscode.commands.registerCommand('liza.' + mode, async () => {
+      const doc = vscode.window.activeTextEditor?.document;
+      if (!doc || doc.languageId !== 'liza' || doc.uri.scheme !== 'file') {
+        return vscode.window.showInformationMessage('Откройте локальный файл .liza');
+      }
+      if (doc.isDirty && !(await doc.save())) return;
+      const cwd = path.dirname(doc.fileName);
+      const args = [mode, doc.fileName];
+      if (mode === 'test' && path.basename(doc.fileName) === 'http_tests.liza') {
+        args.push('--app', path.join(cwd, 'main.liza'));
+      }
+      if (mode === 'serve') args.push('--db', path.join(cwd, 'liza-demo.sqlite3'));
+      const task = new vscode.Task({type:'liza', mode}, vscode.TaskScope.Workspace,
+        mode, 'Liza', new vscode.ProcessExecution(executable, [...prefix, ...args], {cwd: vscode.workspace.workspaceFolders?.length ? cwd : require('node:os').homedir()}));
+      return vscode.tasks.executeTask(task);
+    }));
+  }
+  const child = spawn(executable, [...prefix, 'lsp'], {stdio: ['pipe', 'pipe', 'inherit']});
   const diagnostics = vscode.languages.createDiagnosticCollection('liza');
   const pending = new Map();
   let serial = 0;
@@ -69,6 +93,14 @@ function activate(context) {
       }),
       vscode.workspace.onDidCloseTextDocument(doc => {
         if (eligible(doc)) send('textDocument/didClose', {textDocument:info(doc)});
+      }),
+      vscode.languages.registerDefinitionProvider({language:'liza', scheme:'file'}, {
+        async provideDefinition(doc, position) {
+          const result = await request('textDocument/definition', {textDocument:info(doc), position});
+          if (!result.uri) return undefined;
+          const p = result.range.start;
+          return new vscode.Location(vscode.Uri.parse(result.uri), new vscode.Position(p.line, p.character));
+        }
       }),
       vscode.languages.registerCompletionItemProvider({language:'liza', scheme:'file'}, {
         async provideCompletionItems(doc, position) {

@@ -1,0 +1,19 @@
+import "rules.liza";
+
+fn test_id() {
+    assert_eq(valid_id("13"), true);
+    for bad in ["", "0", "01", "1e2", "-1", "9223372036854775808"] {
+        assert_eq(valid_id(bad), false);
+    }
+}
+
+fn test_title() {
+    assert_eq(valid_title("Liza"), true);
+    assert_eq(valid_title("  "), false);
+    assert_eq(valid_title(1), false);
+}
+
+fn test_status() {
+    assert_eq(valid_status("done"), true);
+    assert_eq(valid_status("other"), false);
+}

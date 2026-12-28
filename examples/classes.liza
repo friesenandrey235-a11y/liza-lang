@@ -1,0 +1,26 @@
+interface Renderer {
+    fn render(): string;
+}
+
+trait JsonOutput {
+    public fn json(): string { return json_encode({"text": λthis.render()}); }
+}
+
+abstract class Message implements Renderer {
+    protected λtext: string;
+
+    public fn __construct(λtext: string) { λthis.λtext = λtext; }
+    abstract public fn render(): string;
+}
+
+final class Greeting extends Message {
+    use JsonOutput;
+    public fn render(): string { return "Привет, " + λthis.λtext + "!"; }
+    public static fn make(λname: string): Greeting { return new Greeting(λname); }
+}
+
+fn show(λview: Renderer): void { print(λview.render()); }
+
+λmessage := Greeting::make("Лиза");
+show(λmessage);
+print(λmessage.json());

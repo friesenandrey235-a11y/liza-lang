@@ -1,4 +1,36 @@
-# Liza 1.0.0 · Developing Lab
+# Liza 3.0.0 · Developing Lab
+
+Liza — учебный язык серверной разработки с собственным компилятором и виртуальной машиной на Python. В комплекте есть локальный HTTP-сервер, JSON, SQLite и тестовый клиент.
+
+**[Скачать расширение VS Code 3.0.0](https://raw.githubusercontent.com/friesenandrey235-a11y/liza-lang/v3.0.0/dist/liza-language-3.0.0.vsix)** · [Инструкция по установке](docs/VSCODE.md) · [Обзор версии 3.0](docs/LIZA-3.md)
+
+Требуется Python 3.10+ с SQLite. В VS Code выберите Extensions: Install from VSIX..., откройте свой файл hello.liza и нажмите ▶.
+
+~~~liza
+λname := "Лиза";
+print("Привет, " + λname + "!");
+~~~
+
+Для запуска из корня исходников выполните `python3 -m liza run examples/profile.liza`. Расширение не требуется для терминала.
+
+[Изучить классы, типы и замыкания](docs/LIZA-2.md) · [Введение](docs/INTRODUCTION.md)
+
+~~~sh
+./liza-cli run examples/classes.liza
+./liza-cli run examples/functions.liza
+~~~
+
+Betty поставляется как отдельный проект. Ниже показан встроенный шаблон Liza Web. Публичная база сравнения — версия 1.0.0. [Технический аудит](docs/AUDIT-1.0.md) · [Создание REST API](docs/WEB.md) · [Работа в редакторах](docs/EDITORS.md)
+
+~~~sh
+./liza-cli new workshop --api
+./liza-cli routes workshop/main.liza
+./liza-cli test workshop/http_tests.liza --app workshop/main.liza
+./liza-cli serve workshop/main.liza --db workshop/tasks.sqlite3
+~~~
+
+Откройте http://127.0.0.1:8080/tasks. Файл workshop/requests.http пригодится для запросов в PhpStorm. Остановите локальный сервер через Ctrl+C перед другими примерами.
+
 
 Учебный язык для серверной разработки, математики и совместной работы программ. Реализация на Python 3.10+, собственный компилятор и виртуальная машина. Начните с терминала в корне проекта. Для самого языка достаточно Python без дополнительных пакетов.
 
@@ -27,7 +59,7 @@ liza() { "$LIZA_HOME/liza-cli" "$@"; }
 
 ## С чего начать
 
-Полная книга для чтения без сети находится в файле docs/Liza-1.0.html. Скачайте исходники и откройте этот файл в браузере.
+Полная книга для чтения без сети находится в файле docs/Liza-3.0.html. Скачайте исходники и откройте этот файл в браузере.
 
 [Введение в язык](docs/INTRODUCTION.md) · [Открыть справочник](docs/LANGUAGE.md) · [Границы 1.0](docs/RELEASE.md) · [Apache 2.0](LICENSE)
 

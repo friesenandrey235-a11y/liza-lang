@@ -13,14 +13,14 @@ def assembly(program):
            "*": ("imulq", operator.mul)}
     lines = ['.section .rodata', '.Lfmt: .string "%ld\\n"', '.text',
              '.globl main', 'main:', '  pushq %rbp', '  movq %rsp, %rbp']
-    size = 1 + max((i.arg for i in code if i.op == "STORE"), default=-1)
+    size = 1 + max((i.arg for i in code if i.op in ("STORE", "DECLARE")), default=-1)
     lines.append(f"  subq ${16 * ((size + 1) // 2)}, %rsp")
     for index, ins in enumerate(code[:-2]):
         op, arg = ins.op, ins.arg
         if op == "CONST" and type(arg) is int:
             stack.append(arg)
             lines.extend([f"  movabsq ${arg}, %rax", "  pushq %rax"])
-        elif op == "STORE":
+        elif op in ("STORE", "DECLARE"):
             slots[arg] = stack.pop()
             lines.append(f"  popq {-8 * (arg + 1)}(%rbp)")
         elif op == "LOAD":

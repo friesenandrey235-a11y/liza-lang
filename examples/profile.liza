@@ -1,0 +1,6 @@
+λentry := {"title":"Первая запись","project":"Liza"};
+λchanges := {"title":"Изучить объекты"};
+λresult := {...λentry, ...λchanges, "revision":2};
+print(λresult.title);
+print(λresult?.author?.name ?? "Автор не указан");
+print(λentry.title);

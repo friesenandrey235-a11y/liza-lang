@@ -1,4 +1,5 @@
 """Интерактивная сессия. Предыдущие инструкции повторно не исполняются."""
+from copy import deepcopy
 from .compiler import build
 from .frontend import Error, Node, Parser, lex
 from .vm import ARITIES, execute
@@ -15,8 +16,8 @@ class Session:
         if len(tokens) == 1:
             return
         # Голое выражение автоматически передаётся в print.
-        if tokens[-2].text != ";" and tokens[0].text not in ("fn", "if", "while", "for"):
-            if tokens[0].text == "let" or tokens[1].text in ("=", ":="):
+        if tokens[-2].text != ";" and tokens[0].text not in ("try", "namespace", "fn", "class", "abstract", "final", "interface", "trait", "if", "while", "for"):
+            if tokens[0].text == "let" or tokens[1].text in ("=", ":=", ":"):
                 tokens.insert(-1, type(tokens[-1])(";", tokens[-1].line, tokens[-1].col))
             elif tokens[0].text == "print" and tokens[1].text == "(":
                 tokens = list(lex(text + "\n;"))
@@ -25,7 +26,7 @@ class Session:
         parsed = Parser(tokens).program()
         body = self.body + parsed.children
         program = build(Node("block", tokens[0], children=body), ARITIES)
-        changes = self.env.copy()
+        changes = deepcopy(self.env)
         execute(program, output=output, limit=1_000_000, env=changes, start_ip=self.offset)
         self.body, self.env = body, changes
         self.offset = len(program["<main>"]) - 2  # пропускаем неявный return null

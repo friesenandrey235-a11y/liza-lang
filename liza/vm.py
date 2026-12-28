@@ -3,13 +3,22 @@ import json
 import math
 import operator as op
 
+from dataclasses import dataclass
+from .objects import Function, Instance, require, read_member, write_member, instantiate, visible
 from .ai import generate
 from .bridge import invoke, checked
 from .frontend import Error
 from .data import Data, DATA_ARITIES, encode, decode
 
 
+@dataclass
+class Cell:
+    value: object
+
+
 def display(value):
+    if isinstance(value, (Function, Instance)):
+        return repr(value)
     if isinstance(value, frozenset):
         return "{" + ", ".join(sorted(display(x) for x in value)) + "}"
     if isinstance(value, list):
@@ -53,7 +62,35 @@ def assert_eq(actual, expected):
     return True
 
 
+def assert_json(actual, expected):
+    """Сравнение значений JSON с различением boolean и number на любой глубине."""
+    def visit(a, b, path):
+        if isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys():
+            for key in b:
+                visit(a[key], b[key], f"{path}[{key!r}]")
+        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+            for i, (left, right) in enumerate(zip(a, b)):
+                visit(left, right, f"{path}[{i}]")
+        elif a != b or isinstance(a, bool) != isinstance(b, bool):
+            raise ValueError(f"{path}: получено {encode(a)}, ожидалось {encode(b)}")
+
+    # До сравнения исключаем множества, BLOB и другие значения вне модели JSON.
+    encode(actual)
+    encode(expected)
+    visit(actual, expected, "$")
+    return True
+
+
 FUNCTIONS = {
+    "is_int": (1, lambda x: type(x) is int),
+    "is_list": (1, lambda x: isinstance(x, list)),
+    "lower": (1, lambda s: str.lower(s)),
+    "upper": (1, lambda s: str.upper(s)),
+    "split": (2, lambda s, sep: str.split(s, sep)),
+    "join": (2, lambda sep, items: str.join(sep, items)),
+    "keys": (1, lambda obj: list(dict.keys(obj))),
+    "assert_json": (2, assert_json),
+    "json_decode_strict": (1, lambda text: decode(text, unique=True)),
     "assert_eq": (2, assert_eq),
     "response": (2, lambda status, body: {"status": status, "body": body}),
     "object": (0, dict), "json_encode": (1, encode), "json_decode": (1, decode),
@@ -72,15 +109,34 @@ ARITIES.update(print=1, tool=2, ai=1)
 
 
 def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0, data=None,
-            entry="<main>", arguments=(), model=None):
-    stack, frames = [], []
+            entry="<main>", arguments=(), model=None, client=None):
+    stack, frames, handlers = [], [], []
     name, ip = entry, start_ip
+    layouts = program.layouts
+
+    def bind(key, values):
+        expected = program.annotations[key][0]
+        if len(values) != len(expected):
+            raise TypeError(f"{key} ожидает аргументов: {len(expected)}")
+        for value, typ in zip(values, expected):
+            require(layouts, value, typ)
+        return {i: Cell(value) for i, value in enumerate(values)}
+
     if env is None:
-        env = dict(enumerate(arguments))
+        try:
+            env = bind(entry, arguments)
+        except TypeError as exc:
+            raise Error(program[entry][0].pos, str(exc)) from None
     steps = 0
     functions = {k: v[1] for k, v in FUNCTIONS.items()}
     data = data or Data()
     functions.update({key: getattr(data, key) for key in DATA_ARITIES})
+    if "request" not in program.signatures and "request" not in program.contracts:
+        def request(method, path, payload):
+            if client is None:
+                raise ValueError("HTTP-тесту нужен test ... --app main.liza")
+            return client(method, path, payload)
+        functions["request"] = request
     functions["print"] = lambda x: output(display(x))
     functions["ai"] = lambda prompt: generate(model, prompt)
     functions["tool"] = lambda key, data: invoke(tools or {}, key, data)
@@ -100,18 +156,48 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                 stack.append(arg)
             elif code == "PI":
                 stack.append(math.pi)
+            elif code == "DECLARE":
+                env[arg] = Cell(stack.pop())
             elif code == "STORE":
-                env[arg] = stack.pop()
+                env[arg].value = stack.pop()
             elif code == "LOAD":
-                stack.append(env[arg])
+                stack.append(env[arg].value)
+            elif code == "FUNCTION":
+                stack.append(Function(arg))
+            elif code == "CLOSURE":
+                key, captures = arg
+                stack.append(Function(key, captures={i: env[o] for o, i in captures}))
+            elif code == "CHECK":
+                require(layouts, stack[-1], arg)
+            elif code == "SETFIELD":
+                value = stack.pop()
+                write_member(layouts, stack.pop(), arg, value, program.owners[name])
+            elif code == "METHOD":
+                cls, key, bound = arg
+                member = layouts[cls].methods[key]
+                visible(layouts, member, program.owners[name])
+                stack.append(Function(member.key, stack.pop() if bound else None))
             elif code == "DISCARD":
                 stack.pop()
             elif code == "BOOL":
                 stack.append(bool(stack.pop()))
             elif code == "UNARY":
                 stack.append(UNARY[arg](stack.pop()))
+            elif code == "OPTIONAL":
+                field, obj = stack.pop(), stack.pop()
+                if obj is None:
+                    stack.append(None)
+                elif isinstance(obj, dict):
+                    stack.append(obj.get(field))
+                elif isinstance(obj, Instance):
+                    stack.append(read_member(layouts, obj, field, program.owners[name]))
+                else:
+                    raise TypeError("Оператор ?. ожидает объект или null")
             elif code in ("BINARY", "INDEX"):
                 right, left = stack.pop(), stack.pop()
+                if code == "INDEX" and isinstance(left, Instance):
+                    stack.append(read_member(layouts, left, right, program.owners[name]))
+                    continue
                 fn = op.getitem if code == "INDEX" else BINARY[arg]
                 stack.append(fn(left, right))
             elif code == "RANGE":
@@ -122,7 +208,7 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
             elif code == "NEXT":
                 iterator, item, end = arg
                 try:
-                    env[item] = next(env[iterator])
+                    env[item] = Cell(next(env[iterator]))
                 except StopIteration:
                     del env[iterator]
                     ip = end
@@ -131,6 +217,20 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                     ip = arg
                 else:
                     stack.pop()
+            elif code == "TRY":
+                handlers.append((len(frames), len(stack), arg))
+            elif code == "END_TRY":
+                handlers.pop()
+            elif code == "THROW":
+                thrown = stack.pop()
+                if not handlers:
+                    raise Error(ins.pos, f"Необработанное исключение: {display(thrown)}")
+                depth, height, resume = handlers.pop()
+                while len(frames) > depth:
+                    name, ip, env, _ = frames.pop()
+                del stack[height:]
+                stack.append(thrown)
+                ip = resume
             elif code == "JUMP":
                 ip = arg
             elif code == "IF_FALSE":
@@ -141,8 +241,8 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                     ip = arg
                 else:
                     stack.pop()
-            elif code in ("LIST", "SET", "CALL", "OBJECT"):
-                count = arg[1] if code == "CALL" else arg
+            elif code in ("LIST", "SET", "CALL", "OBJECT", "INVOKE", "NEW"):
+                count = arg[1] if code in ("CALL", "NEW") else arg
                 if code == "OBJECT":
                     count = len(arg)
                 start = len(stack) - count
@@ -153,16 +253,50 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                 elif code == "SET":
                     stack.append(frozenset(values))
                 elif code == "OBJECT":
-                    stack.append(dict(zip(arg, values)))
-                elif arg[0] in functions:
+                    obj = {}
+                    for field, value in zip(arg, values):
+                        if field is None:
+                            if not isinstance(value, dict):
+                                raise TypeError("После ... ожидается объект")
+                            obj.update(value)
+                        else:
+                            obj[field] = value
+                    stack.append(obj)
+                elif code == "CALL" and arg[0] in functions:
+                    # Число аргументов прямого вызова уже проверил компилятор.
                     stack.append(functions[arg[0]](*values))
                 else:
-                    frames.append((name, ip, env))
-                    name, ip, env = arg[0], 0, dict(enumerate(values))
+                    instance = None
+                    if code == "NEW":
+                        instance, ctor = instantiate(layouts, arg[0], program.owners[name])
+                        if not ctor:
+                            stack.append(instance)
+                            continue
+                        target = Function(ctor.key, instance)
+                    else:
+                        target = stack.pop() if code == "INVOKE" else Function(arg[0])
+                    if not isinstance(target, Function):
+                        raise TypeError("Ожидалась функция")
+                    key = target.name
+                    if key in functions:
+                        if len(values) != program.arities[key]:
+                            raise TypeError(f"{key} ожидает аргументов: {program.arities[key]}")
+                        stack.append(functions[key](*values))
+                    else:
+                        if target.bound is not None:
+                            values.insert(0, target.bound)
+                        local = bind(key, values)
+                        frames.append((name, ip, env, instance))
+                        name, ip, env = key, 0, {**target.captures, **local}
             elif code == "RETURN":
+                while handlers and handlers[-1][0] == len(frames):
+                    handlers.pop()
+                require(layouts, stack[-1], program.annotations[name][1])
                 if not frames:
                     return steps if entry == "<main>" else stack.pop()
-                name, ip, env = frames.pop()
+                name, ip, env, instance = frames.pop()
+                if instance is not None:
+                    stack[-1] = instance
             else:
                 raise RuntimeError(code)
             if stack and isinstance(stack[-1], complex):

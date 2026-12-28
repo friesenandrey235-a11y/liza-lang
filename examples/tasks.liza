@@ -45,7 +45,7 @@ fn handle(λreq) {
         return response(404, "Unknown route");
     }
     λid := λreq.parts[1];
-    λrows := sql("SELECT * FROM tasks WHERE CAST(id AS TEXT) = ?", [λid]);
+    λrows := sql("SELECT * FROM tasks WHERE id = ? AND CAST(id AS TEXT) = ?", [λid, λid]);
     if len(λrows) == 0 { return response(404, "Task not found"); }
     if λreq.method == "GET" { return response(200, λrows[0]); }
     if λreq.method == "PATCH" {

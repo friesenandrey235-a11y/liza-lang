@@ -1,0 +1,45 @@
+import "rules.liza";
+
+fn list_tasks(req) {
+    let status = get(req.query, "status", null);
+    if status == null {
+        return response(200, sql("SELECT id,title,status FROM tasks ORDER BY id", []));
+    }
+    if !valid_status(status) { return response(400, "Unknown status"); }
+    return response(200, sql("SELECT id,title,status FROM tasks WHERE status = ? ORDER BY id", [status]));
+}
+
+fn create_task(req) {
+    if !is_object(req.body) { return response(422, "Expected an object"); }
+    let title = get(req.body, "title", null);
+    if !valid_title(title) { return response(422, "Expected title of 1..200 characters"); }
+    let saved = sql("INSERT INTO tasks(title,status) VALUES (?, 'open')", [trim(title)]);
+    return response(201, {"id":saved.last_id, "title":trim(title), "status":"open"});
+}
+
+fn show_task(req) {
+    let id = req.params.id;
+    if !valid_id(id) { return response(404, "Not found"); }
+    let rows = sql("SELECT id,title,status FROM tasks WHERE id = ?", [id]);
+    if len(rows) == 0 { return response(404, "Not found"); }
+    return response(200, rows[0]);
+}
+
+fn update_task(req) {
+    let id = req.params.id;
+    if !valid_id(id) { return response(404, "Not found"); }
+    if !is_object(req.body) { return response(422, "Expected an object"); }
+    let status = get(req.body, "status", null);
+    if !valid_status(status) { return response(422, "Expected open or done"); }
+    let updated = sql("UPDATE tasks SET status = ? WHERE id = ?", [status,id]);
+    if updated.changes == 0 { return response(404, "Not found"); }
+    return show_task(req);
+}
+
+fn delete_task(req) {
+    let id = req.params.id;
+    if !valid_id(id) { return response(404, "Not found"); }
+    let deleted = sql("DELETE FROM tasks WHERE id = ?", [id]);
+    if deleted.changes == 0 { return response(404, "Not found"); }
+    return response(204, null);
+}

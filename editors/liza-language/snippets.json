@@ -1,0 +1,5 @@
+{
+  "Переменная λ": {"prefix":"lam","body":"λ${1:name} := ${2:0};$0"},
+  "Функция": {"prefix":"fun","body":["fn ${1:name}(λ${2:x}: ${3:int}): ${3:int} {","    return λ${2:x};","}"]},
+  "Маршрут": {"prefix":"routeget","body":"route GET \"/${1:items}\" => ${2:Items}::${3:index};"}
+}

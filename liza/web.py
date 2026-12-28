@@ -6,6 +6,7 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 from .data import Data, decode, encode
 from .frontend import Error
 from .vm import execute
+from .routing import resolve
 
 MAX_BODY = 65536
 
@@ -17,10 +18,11 @@ class Reject(Exception):
 
 class Application:
     def __init__(self, program, db, limit):
-        if program.signatures.get("handle") != 1:
+        if not program.routes and program.signatures.get("handle") != 1:
             raise ValueError("Нужна функция fn handle(request) с одним параметром")
         self.program = program
         self.db = db
+        self.index = None
         self.limit = 100000 if limit is None else limit
 
     def initialize(self):
@@ -28,17 +30,41 @@ class Application:
             execute(self.program, data=data, limit=self.limit)
 
     def dispatch(self, request):
+        action = "handle"
+        method = request["method"]
+        if self.index is not None and request["path"] == "/":
+            allow = {"Allow": "GET, HEAD, OPTIONS"}
+            if method == "OPTIONS":
+                return 204, b"", allow
+            if method not in ("GET", "HEAD"):
+                return 405, b'{"error":"Method not allowed"}', allow
+            return 200, self.index, {"Content-Type": "text/html; charset=utf-8"}
+        if self.program.routes:
+            action, params, allow = resolve(self.program.routes, method, request["path"])
+            if not allow:
+                raise Reject(404, "Not found")
+            if method == "OPTIONS":
+                return 204, b"", {"Allow": allow}
+            if not action:
+                return 405, b'{"error":"Method not allowed"}', {"Allow": allow}
+            request["params"] = params
+        if method == "HEAD":
+            request["method"] = "GET"
         with Data(self.db) as data:
             result = execute(self.program, data=data, limit=self.limit,
-                             entry="handle", arguments=(request,))
+                             entry=action, arguments=(request,))
             if not isinstance(result, dict) or "body" not in result:
                 raise ValueError("Ожидался response(status, body)")
             status = result.get("status")
-            if type(status) is not int or not (200 <= status <= 599) or status in (204, 205, 304):
+            if type(status) is not int or not (200 <= status <= 599) or status in (205, 304):
                 raise ValueError("Недопустимый статус JSON-ответа")
             if status >= 400:
                 raise Reject(status, result["body"])
-            return status, encode(result["body"]).encode("utf-8")
+            if status == 204:
+                if result["body"] is not None:
+                    raise ValueError("Для 204 ожидается null")
+                return status, b"", {}
+            return status, encode(result["body"]).encode("utf-8"), {}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -75,22 +101,25 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(length)
             if len(raw) != length:
                 raise Reject(400, "Incomplete body")
-            body = decode(raw.decode("utf-8"))
+            body = decode(raw.decode("utf-8"), unique=True)
             encode(body).encode("utf-8")  # отвергаем одиночные суррогаты
         target = urlsplit(self.path)
         path = unquote(target.path, errors="strict")
-        query = dict(parse_qsl(target.query, keep_blank_values=True, max_num_fields=50,
-                               errors="strict"))
+        pairs = parse_qsl(target.query, keep_blank_values=True, max_num_fields=50, errors="strict")
+        query = dict(pairs)
+        if self.server.app.program.routes and len(pairs) != len(query):
+            raise Reject(400, "Repeated query parameter")
         return {"method": self.command, "path": path, "parts": path.strip("/").split("/"),
                 "query": query, "body": body}
 
     def handle_api(self):
+        headers = {}
         try:
             try:
                 request = self.read_request()
             except (ValueError, RecursionError, TimeoutError):
                 raise Reject(400, "Invalid request or JSON") from None
-            status, payload = self.server.app.dispatch(request)
+            status, payload, headers = self.server.app.dispatch(request)
         except Reject as error:
             status = error.status
             body = error.message
@@ -102,18 +131,27 @@ class Handler(BaseHTTPRequestHandler):
             print(f"Liza HTTP: {error}", file=sys.stderr)
             status, payload = 500, b'{"error":"Handler failed"}'
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(payload)))
+        for key, value in headers.items():
+            self.send_header(key, value)
+        if status != 204:
+            if "Content-Type" not in headers:
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
-        self.wfile.write(payload)
+        if self.command != "HEAD" and status != 204:
+            self.wfile.write(payload)
 
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_api
+    do_OPTIONS = do_HEAD = do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_api
 
 
-def server(program, db=None, port=0, limit=None):
+def server(program, db=None, port=0, limit=None, index=None):
     app = Application(program, db, limit)
+    if index is not None:
+        if not program.routes or any(route.path == "/" for route in program.routes):
+            raise ValueError("--index требует таблицу маршрутов без /")
+        app.index = index.read_text(encoding="utf-8").encode("utf-8")
     httpd = HTTPServer(("127.0.0.1", port), Handler)
     try:
         app.initialize()
@@ -124,8 +162,8 @@ def server(program, db=None, port=0, limit=None):
     return httpd
 
 
-def serve(program, db, port, limit):
-    with server(program, db, port, limit) as httpd:
+def serve(program, db, port, limit, index=None):
+    with server(program, db, port, limit, index) as httpd:
         print(f"Liza · http://127.0.0.1:{httpd.server_port} · Ctrl+C для выхода", flush=True)
         try:
             httpd.serve_forever()

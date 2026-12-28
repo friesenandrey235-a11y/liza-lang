@@ -26,8 +26,8 @@ def load(file, source=None):
             if node.op == "import":
                 target = node.value
                 if target.startswith("pkg/"):
-                    if path != root:
-                        raise Error(node.pos, "Импорт пакета доступен в главном файле")
+                    if path.parent != root.parent:
+                        raise Error(node.pos, "Импорт пакета доступен в каталоге главного файла")
                     try:
                         if packages is None:
                             packages = verify(root.parent)
@@ -45,8 +45,8 @@ def load(file, source=None):
                         or child.suffix != ".liza" or not child.is_file()):
                     raise Error(node.pos, f"Недоступный модуль {target}")
                 visit(child, node.pos)
-            elif path != root and node.op != "fn":
-                raise Error(node.pos, "В модуле допустимы только функции и импорты")
+            elif path != root and node.op not in ("fn", "class", "interface", "trait"):
+                raise Error(node.pos, "В модуле допустимы функции, типы и импорты")
             else:
                 nodes.append(node)
         active.remove(path)

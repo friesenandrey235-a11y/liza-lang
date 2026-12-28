@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from .frontend import Error, Token
 from .bridge import TYPES
+from .routing import compile_routes
+from .objects import link, valid_type, require
 
 
 class Program(dict):
@@ -10,6 +12,11 @@ class Program(dict):
         super().__init__()
         self.contracts = {}
         self.signatures = {}
+        self.routes = []
+        self.layouts = {}
+        self.owners = {}
+        self.annotations = {}
+        self.arities = {}
 
 
 @dataclass
@@ -20,8 +27,13 @@ class Instruction:
 
 
 class Compiler:
-    def __init__(self, arities, params, inside_function):
-        self.arities = arities
+    def __init__(self, program, params, inside_function, owner=None, outer=None):
+        self.program = program
+        self.arities = program.arities
+        self.owner = owner
+        self.outer = outer
+        self.captured = {}
+        self.types = {}
         self.scopes = [{p: i for i, p in enumerate(params)}]
         self.slots = len(params)
         self.inside_function = inside_function
@@ -31,11 +43,45 @@ class Compiler:
         self.code.append(Instruction(op, arg, node.pos))
         return self.code[-1]
 
-    def resolve(self, node):
+    def lookup(self, name):
         for scope in reversed(self.scopes):
-            if node.value in scope:
-                return scope[node.value]
-        raise Error(node.pos, f"Неизвестная переменная {node.value}")
+            if name in scope:
+                return scope[name]
+        if self.outer:
+            index = self.outer.lookup(name)
+            if index is not None:
+                slot = self.captured.setdefault(index, -1 - len(self.captured))
+                self.types[slot] = self.outer.types.get(index, "any")
+                return slot
+
+    def resolve(self, node):
+        slot = self.lookup(node.value)
+        if slot is None:
+            raise Error(node.pos, f"Неизвестная переменная {node.value}")
+        return slot
+
+    def check(self, node, typ, result=False):
+        valid_type(self.program.layouts, typ, node.pos, result=result)
+        if typ == "any":
+            return
+        if node.op == "const":
+            try:
+                require(self.program.layouts, node.value, typ)
+            except TypeError as err:
+                raise Error(node.pos, str(err)) from None
+        self.emit(node, "CHECK", typ)
+
+    def section(self, name, params, annotations, body):
+        self.label, self.lambda_id = name, 0
+        self.program.owners[name] = self.owner
+        self.program.annotations[name] = annotations
+        for slot, typ in enumerate(annotations[0]):
+            self.types[slot] = typ
+        self.result = annotations[1]
+        self.visit(body)
+        self.emit(body, "CONST", None)
+        self.emit(body, "RETURN")
+        self.program[name] = self.code
 
     def visit(self, n):
         op, v, args = n.op, n.value, n.children
@@ -46,7 +92,7 @@ class Compiler:
             self.scopes.pop()
         elif op == "import":
             raise Error(n.pos, "import доступен в файлах .liza")
-        elif op in ("fn", "external"):
+        elif op in ("fn", "external", "route", "class", "trait", "interface"):
             return  # отдельная секция, компилируется в build
         elif op in ("let", "assign"):
             self.visit(args[0])
@@ -54,16 +100,89 @@ class Compiler:
                 if v in self.scopes[-1]:
                     raise Error(n.pos, f"Повторное объявление {v}")
                 self.scopes[-1][v] = self.slots
+                self.types[self.slots] = n.types[0] if n.types else "any"
                 self.slots += 1
-            self.emit(n, "STORE", self.resolve(n))
+            target = self.resolve(n)
+            if v == "λthis" and self.owner:
+                raise Error(n.pos, "Нельзя менять λthis")
+            self.check(args[0], self.types.get(target, "any"))
+            self.emit(n, "DECLARE" if op == "let" else "STORE", target)
         elif op == "var":
             if v == "π":
                 self.emit(n, "PI")
+            elif self.lookup(v) is None and v in self.arities:
+                self.emit(n, "FUNCTION", v)
             else:
                 self.emit(n, "LOAD", self.resolve(n))
+        elif op == "closure":
+            self.lambda_id += 1
+            key = f"<{self.label}:lambda:{self.lambda_id}>"
+            params = v[1]
+            validate(self.program, n)
+            inner = Compiler(self.program, params, True, self.owner, self)
+            inner.section(key, params, n.types, args[0])
+            self.emit(n, "CLOSURE", (key, tuple(inner.captured.items())))
+        elif op == "invoke" or (op == "call" and self.lookup(v) is not None):
+            if op == "call":
+                self.emit(n, "LOAD", self.lookup(v))
+            for child in args:
+                self.visit(child)
+            self.emit(n, "INVOKE", len(args) - int(op == "invoke"))
+        elif op == "new":
+            cls = self.program.layouts.get(v)
+            if not cls or cls.kind != "class" or "abstract" in cls.flags:
+                raise Error(n.pos, f"Нельзя создать экземпляр {v}")
+            ctor = cls.methods.get("__construct")
+            count = len(ctor.node.value[1]) if ctor else 0
+            if len(args) != count:
+                raise Error(n.pos, f"{v} ожидает аргументов: {count}")
+            for child in args:
+                self.visit(child)
+            self.emit(n, "NEW", (v, count))
+        elif op == "try":
+            handler = self.emit(n, "TRY")
+            self.visit(args[0])
+            self.emit(n, "END_TRY")
+            done = self.emit(n, "JUMP")
+            handler.arg = len(self.code)
+            self.scopes.append({v: self.slots})
+            self.emit(n, "DECLARE", self.slots)
+            self.slots += 1
+            self.visit(args[1])
+            self.scopes.pop()
+            done.arg = len(self.code)
+        elif op == "static" and "::".join(v) in self.program.signatures:
+            key = "::".join(v)
+            if len(args) != self.arities[key]:
+                raise Error(n.pos, f"{key} ожидает аргументов: {self.arities[key]}")
+            for child in args:
+                self.visit(child)
+            self.emit(n, "CALL", (key, len(args)))
+        elif op == "static":
+            cls, method = v
+            if cls in ("parent", "self"):
+                if not self.owner:
+                    raise Error(n.pos, "Нужен контекст класса")
+                cls = self.program.layouts[self.owner].parent if cls == "parent" else self.owner
+            info = self.program.layouts.get(cls)
+            member = info.methods.get(method) if info and info.kind == "class" else None
+            if not member or "abstract" in member.node.mods or len(args) != len(member.node.value[1]):
+                raise Error(n.pos, f"Проверьте вызов {cls}::{method}")
+            bound = "static" not in member.node.mods
+            if bound:
+                if v[0] not in ("self", "parent") or self.lookup("λthis") is None:
+                    raise Error(n.pos, "Нужен экземпляр класса")
+                self.emit(n, "LOAD", self.lookup("λthis"))
+            self.emit(n, "METHOD", (cls, method, bound))
+            for child in args:
+                self.visit(child)
+            self.emit(n, "INVOKE", len(args))
         elif op == "for":
+            if v == "λthis":
+                raise Error(n.pos, "Нельзя менять λthis")
             source = args[0]
-            if source.op == "call" and source.value == "range" and len(source.children) == 2:
+            if (source.op == "call" and source.value == "range" and len(source.children) == 2
+                    and self.lookup("range") is None):
                 for arg in source.children:
                     self.visit(arg)
                 self.emit(source, "RANGE")
@@ -117,38 +236,85 @@ class Compiler:
                 v = (v, len(args))
             if op in ("list", "set"):
                 v = len(args)
-            for child in args:
+            for index, child in enumerate(args):
                 self.visit(child)
+                if op == "call" and v[0] in self.program.signatures and child.op == "const":
+                    self.check(child, self.program.annotations[v[0]][0][index])
+            if op == "return" and args[0].op == "const":
+                self.check(args[0], self.result, result=True)
             self.emit(n, op.upper(), v)
 
 
+def validate(program, node):
+    if "λthis" in node.value[1]:
+        raise Error(node.pos, "λthis зарезервировано для экземпляра")
+    for typ in node.types[0]:
+        valid_type(program.layouts, typ, node.pos)
+    valid_type(program.layouts, node.types[1], node.pos, result=True)
+
+
 def build(ast, builtins):
-    arities = dict(builtins)
-    sections = {"<main>": ((), ast)}
     program = Program()
+    program.layouts = link(ast.children)
+    arities = program.arities = dict(builtins)
+    sections = {"<main>": ((), ((), "any"), ast, None)}
     for n in ast.children:
+        if n.op not in ("fn", "external"):
+            continue
+        name = n.value[0]
+        if name in arities:
+            raise Error(n.pos, f"Повтор имени функции {name}")
         if n.op == "external":
-            name, incoming, outgoing = n.value
-            if name in arities:
-                raise Error(n.pos, f"Повтор имени функции {name}")
+            _, incoming, outgoing = n.value
             for kind in (incoming, outgoing):
                 if kind not in TYPES:
                     raise Error(n.pos, f"Неизвестный тип {kind}")
             arities[name] = 1
             program.contracts[name] = (incoming, outgoing)
-        if n.op == "fn":
-            name, params = n.value
-            if name in arities:
-                raise Error(n.pos, f"Повтор имени функции {name}")
-            arities[name] = len(params)
-            sections[name] = (params, n.children[0])
-            program.signatures[name] = len(params)
-    for name, (params, body) in sections.items():
-        compiler = Compiler(arities, params, name != "<main>")
-        compiler.visit(body)
-        compiler.emit(body, "CONST", None)
-        compiler.emit(body, "RETURN")
-        program[name] = compiler.code
+        else:
+            if "::" in name and name.split("::")[0] in (*program.layouts, "self", "parent"):
+                raise Error(n.pos, f"Конфликт пространства имён {name}")
+            validate(program, n)
+            params = n.value[1]
+            arities[name] = program.signatures[name] = len(params)
+            sections[name] = (params, n.types, n.children[0], None)
+    for cls in program.layouts.values():
+        for m in cls.methods.values():
+            n = m.node
+            validate(program, n)
+            if cls.kind != "class" or cls.name != m.owner or not n.children:
+                continue
+            params, (types, result) = n.value[1], n.types
+            if "static" not in n.mods:
+                params = ("λthis",) + params
+                types = (cls.name,) + types
+            if n.value[0] == "__construct":
+                result = "void"
+            sections[m.key] = (params, (types, result), n.children[0], cls.name)
+    if any(name.startswith("test_") for name in program.signatures):
+        arities.setdefault("request", 3)
+    # Маршрут может обращаться только к открытому статическому методу.
+    actions = dict(program.signatures)
+    for cls in program.layouts.values():
+        if cls.kind == "class":
+            for member in cls.methods.values():
+                if (member.owner == cls.name and member.access == "public"
+                        and "static" in member.node.mods and member.node.children):
+                    actions[member.key] = len(member.node.value[1])
+    program.routes = compile_routes(ast.children, actions)
+    def accepts_object(annotation):
+        return any(part.lstrip("?") in ("any", "object") for part in annotation.split("|"))
+
+    for route in program.routes:
+        params, result = sections[route.action][1]
+        if not accepts_object(params[0]):
+            raise Error(sections[route.action][2].pos, "Параметр маршрута должен принимать object")
+        if not accepts_object(result):
+            raise Error(sections[route.action][2].pos, "Обработчик маршрута должен возвращать object")
+    program.annotations.update({key: value[1] for key, value in sections.items()})
+    for name, (params, annotations, body, owner) in sections.items():
+        compiler = Compiler(program, params, name != "<main>", owner)
+        compiler.section(name, params, annotations, body)
     return program
 
 

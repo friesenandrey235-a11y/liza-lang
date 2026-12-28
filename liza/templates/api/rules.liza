@@ -1,0 +1,15 @@
+fn valid_title(title) {
+    return is_string(title) && len(trim(title)) > 0 && len(trim(title)) <= 200;
+}
+
+fn valid_status(status) {
+    return status == "open" || status == "done";
+}
+
+fn valid_id(value) {
+    if len(value) == 0 || len(value) > 19 || value[0] == "0" { return false; }
+    for digit in value {
+        if digit ∉ "0123456789" { return false; }
+    }
+    return len(value) < 19 || value <= "9223372036854775807";
+}

@@ -1,0 +1,22 @@
+fn map(λitems: list, λapply: callable): list {
+    λresult := [];
+    for λitem in λitems { λresult = λresult + [λapply(λitem)]; }
+    return λresult;
+}
+
+fn filter(λitems: list, λkeep: callable): list {
+    λresult := [];
+    for λitem in λitems {
+        if λkeep(λitem) { λresult = λresult + [λitem]; }
+    }
+    return λresult;
+}
+
+fn reduce(λitems: list, λinitial, λstep: callable) {
+    for λitem in λitems { λinitial = λstep(λinitial, λitem); }
+    return λinitial;
+}
+
+fn compose(λf: callable, λg: callable): callable {
+    return fn(λx) => λf(λg(λx));
+}

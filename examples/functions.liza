@@ -1,0 +1,16 @@
+import "std/functional";
+
+fn counter(λstart: int): callable {
+    return fn(): int {
+        λstart = λstart + 1;
+        return λstart;
+    };
+}
+
+λnext := counter(10);
+print(λnext());
+print(λnext());
+
+λpositive := filter([-2, 1, 2, 3], fn(λx) => λx > 0);
+λtransform := compose(fn(λx) => λx * 2, fn(λx) => λx + 1);
+print(reduce(map(λpositive, λtransform), 0, fn(λa, λb) => λa + λb));

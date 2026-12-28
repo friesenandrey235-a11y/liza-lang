@@ -1,10 +1,12 @@
 """Тесты на самой Liza. В каждом запуске чистый кадр виртуальной машины."""
 import sys
+from contextlib import nullcontext
+from .webtest import test_client
 from .frontend import Error
 from .vm import execute
 
 
-def run_tests(program, limit=None):
+def run_tests(program, limit=None, app=None):
     if len(program["<main>"]) != 2:
         raise ValueError("Тестовый файл должен содержать только объявления и импорты")
     names = [n for n in program.signatures if n.startswith("test_")]
@@ -17,7 +19,8 @@ def run_tests(program, limit=None):
             failures += 1
             continue
         try:
-            execute(program, entry=name, limit=limit or 100000)
+            with (test_client(app, limit) if app is not None else nullcontext()) as client:
+                execute(program, entry=name, limit=limit or 100000, client=client)
         except Error as exc:
             pos = exc.pos
             print(f"{pos.path}:{pos.line}:{pos.col}: FAIL {name}: {exc}", file=sys.stderr)

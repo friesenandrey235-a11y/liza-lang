@@ -76,8 +76,18 @@ def finite(text):
     return value
 
 
-def decode(text):
-    return json.loads(text, parse_constant=invalid_number, parse_float=finite)
+def unique_fields(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError("Повтор поля JSON")
+        result[key] = value
+    return result
+
+
+def decode(text, *, unique=False):
+    return json.loads(text, parse_constant=invalid_number, parse_float=finite,
+                      object_pairs_hook=unique_fields if unique else None)
 
 
 TYPES = {
