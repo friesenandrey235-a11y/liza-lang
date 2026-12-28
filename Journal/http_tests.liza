@@ -1,0 +1,107 @@
+fn test_journal() {
+    λcreated := request("POST","/api/entries",{"title":"Проверка λ","project":"Liza","kind":"experiment","note":"a'b"});
+    assert_eq(λcreated.status,201);
+    assert_json(request("GET","/api/entries/1",null).body,λcreated.body);
+    assert_eq(request("GET","/api/entries?project=Betty",null).body,[]);
+    assert_eq(len(request("GET","/api/entries?project=Liza",null).body),1);
+    λupdated := request("PATCH","/api/entries/1",{"revision":1,"stage":"done"});
+    assert_eq(λupdated.body.revision,2);
+    assert_eq(λupdated.body.note,"a'b");
+    assert_eq(λupdated.body.stage,"done");
+    assert_eq(request("PATCH","/api/entries/1",{"revision":1,"title":"stale"}).status,409);
+    assert_eq(request("DELETE","/api/entries/1",{"revision":1}).status,409);
+    assert_eq(request("DELETE","/api/entries/1",{"revision":2}).status,204);
+    assert_eq(request("GET","/api/entries/1",null).status,404);
+}
+
+fn test_validation() {
+    for λbody in [[],{"title":" ","project":"a"},{"project":"b","title":"a","stage":"bad"}] {
+        assert_eq(request("POST","/api/entries",λbody).status,422);
+    }
+    assert_eq(request("GET","/api/entries",null).body,[]);
+    assert_eq(request("GET","/api/entries/01",null).status,404);
+}
+
+fn test_patch_contract() {
+    request("POST","/api/entries",{"title":"Сохранить","project":"Liza"});
+    λurl := "/api/entries/1";
+    assert_eq(request("PATCH",λurl,{"revision":1,"title":null}).status,422);
+    λchanged := request("PATCH",λurl,{"id":9,"revision":1,"kind":"note","updated":"bad"});
+    assert_eq(λchanged.body.id,1);
+    assert_eq(λchanged.body.title,"Сохранить");
+    assert_eq(λchanged.body.kind,"note");
+    assert_eq(λchanged.body.revision,2);
+    assert_eq(λchanged.body.updated == "bad",false);
+}
+
+fn test_unknown_field() {
+    λentry := request("POST","/api/entries",{"title":"Проба","project":"Liza"}).body;
+    λurl := "/api/entries/1";
+    for λpatch in [{"statuz":"done","revision":1},{"title":"Другое","statuz":"done","revision":1}] {
+        λbad := request("PATCH",λurl,λpatch);
+        assert_eq(λbad.status,422);
+        assert_eq(λbad.body.code,"unknown_field");
+        assert_eq(λbad.body.field,"statuz");
+        assert_json(request("GET",λurl,null).body,λentry);
+    }
+    λok := request("PATCH",λurl,{"stage":"done","revision":1});
+    assert_eq(λok.status,200);
+    assert_eq(λok.body.revision,2);
+    assert_eq(λok.body.stage,"done");
+}
+
+fn test_unknown_create() {
+    λbad := request("POST","/api/entries",{"project":"Liza","title":"Тест","statuz":"done"});
+    assert_eq(λbad.status,422);
+    assert_eq(λbad.body.field,"statuz");
+    assert_json(request("GET","/api/entries",null).body,[]);
+}
+
+fn test_pages() {
+    λpath := "/api/entries/page?limit=2&project=A";
+    assert_json(request("GET",λpath,null).body,{"items":[],"next":null});
+    for λp in ["A","B","A","A"] {
+        assert_eq(request("POST","/api/entries",{"title":"Task","project":λp}).status,201);
+    }
+    λfirst := request("GET",λpath,null).body;
+    assert_eq(λfirst.next,3);
+    assert_eq(λfirst.items[0].id,4);
+    assert_eq(λfirst.items[1].id,3);
+    request("POST","/api/entries",{"title":"New","project":"A"});
+    λlast := request("GET",λpath + "&before=3",null).body;
+    assert_eq(λlast.next,null);
+    assert_eq(len(λlast.items),1);
+    assert_eq(λlast.items[0].id,1);
+    assert_eq(len(request("GET","/api/entries",null).body),5);
+    for λq in ["limit=101","limit=0","limit=01","before=-1","before=9223372036854775808","limit=1.5","before="] {
+        assert_eq(request("GET","/api/entries/page?" + λq,null).status,400);
+    }
+}
+
+fn test_unchanged_patch() {
+    let created = request("POST","/api/entries",{"title":"Задача","project":"Liza"}).body;
+    let path = "/api/entries/1";
+    for patch in [{"revision":1},{"revision":1,"stage":"open"},
+                  {"revision":1,"title":" Задача "},{"revision":1,"id":7,"updated":"ignore"}] {
+        let r = request("PATCH",path,patch);
+        assert_eq(r.status,200);
+        assert_json(r.body,created);
+        assert_json(request("GET",path,null).body,created);
+    }
+    let changed = request("PATCH",path,{"revision":1,"stage":"done"});
+    assert_eq(changed.body.revision,2);
+    assert_eq(request("PATCH",path,{"revision":1,"stage":"done"}).status,409);
+    assert_json(request("GET",path,null).body,changed.body);
+}
+
+fn test_browse() {
+    for k in ["note","task","task"] {
+        request("POST","/api/entries",{"title":"Графы","project":"A","kind":k});
+    }
+    let path = "/api/entries/browse?q=граф&project=A&kind=task&stage=open&limit=1";
+    let first = request("GET",path,null).body;
+    assert_eq(first.next,3);
+    assert_eq(len(first.totals),2);
+    assert_eq(request("GET",path+"&before=3",null).body.items[0].id,2);
+    assert_eq(request("GET",path+"&before=0",null).status,400);
+}

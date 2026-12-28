@@ -1,0 +1,22 @@
+# Только локальная демонстрация. Без --users выдача закрыта.
+group "/api" {
+    route GET "/notes" => list_notes;
+    route POST "/notes" => create_note;
+}
+
+sql("CREATE TABLE IF NOT EXISTS private_notes(owner TEXT NOT NULL, title TEXT NOT NULL)",[]);
+
+fn list_notes(r) {
+    if r?.user == null { return response(401,"Нужен вход"); }
+    return response(200,sql("SELECT title FROM private_notes WHERE owner=? ORDER BY title",[r.user]));
+}
+
+fn create_note(r) {
+    if r?.user == null { return response(401,"Нужен вход"); }
+    let issue = json_check(r.body,{"title":"string"});
+    if issue != null { return response(422,issue); }
+    let title = trim(r.body.title);
+    if len(title) == 0 || len(title) > 100 { return response(422,"Проверьте название"); }
+    sql("INSERT INTO private_notes(owner,title) VALUES (?,?)",[r.user,title]);
+    return response(201,{"title":title});
+}

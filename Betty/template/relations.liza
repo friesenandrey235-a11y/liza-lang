@@ -1,0 +1,23 @@
+import "app/framework/betty.liza";
+
+class Shelf extends Model {
+    fn table(): string { return "shelves"; }
+    fn fields(): list { return ["title"]; }
+}
+class Book extends Model {
+    fn table(): string { return "books"; }
+    fn fields(): list { return ["title","shelf_id"]; }
+}
+sql("CREATE TABLE shelves(id " + Schema::idColumn() + ",title TEXT)",[]);
+sql("CREATE TABLE books(id " + Schema::idColumn() + ",title TEXT,shelf_id BIGINT REFERENCES shelves(id))",[]);
+let shelf = new Shelf({"title":"Web"});
+let other = new Shelf({"title":"Other"});
+let first = shelf.insert();
+let second = other.insert();
+let book = new Book({"title":"Liza","shelf_id":first.id});
+book.insert();
+new Book({"title":"Other","shelf_id":second.id}).insert();
+assert_json(book.belongsTo(new Shelf(object()),"shelf_id"),first);
+let page = shelf.hasMany(new Book(object()),"shelf_id",10,null);
+assert_json(page.items,[book.data()]);
+print("Relations OK");

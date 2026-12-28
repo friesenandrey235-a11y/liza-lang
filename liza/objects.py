@@ -52,6 +52,15 @@ class Layout:
     methods: dict = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class Variant:
+    kind: str
+    name: str
+
+    def __repr__(self):
+        return f"{self.kind}::{self.name}"
+
+
 def valid_type(types, typ, pos, result=False):
     if "|" in typ:
         parts = typ.split("|")
@@ -85,13 +94,15 @@ def require(types, value, typ):
         return
     if base == "callable":
         ok = isinstance(value, Function)
+    elif isinstance(value, Variant):
+        ok = value.kind == base
     elif base in BUILTINS:
         expected = BUILTINS[base]
         ok = type(value) in (expected if isinstance(expected, tuple) else (expected,))
     else:
         ok = isinstance(value, Instance) and base in types[value.kind].ancestors
     if not ok:
-        actual = value.kind if isinstance(value, Instance) else type(value).__name__
+        actual = value.kind if isinstance(value, (Instance, Variant)) else type(value).__name__
         raise TypeError(f"Ожидался тип {typ}, получен {actual}")
 
 
@@ -158,7 +169,7 @@ def link(nodes):
     declarations = {}
     layouts = {}
     for n in nodes:
-        if n.op in ("class", "interface", "trait"):
+        if n.op in ("class", "interface", "trait", "enum"):
             name, parent, _ = n.value
             if name in layouts or name in BUILTINS or name in ("any", "callable", "self", "parent"):
                 raise Error(n.pos, f"Повтор или занятое имя типа {name}")

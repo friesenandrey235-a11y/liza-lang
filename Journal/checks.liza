@@ -1,0 +1,13 @@
+import "journal.liza";
+
+fn test_clean() {
+    λentry := validate({"title":"  λ  ", "project":"Liza"});
+    assert_eq(λentry.title,"λ");
+    assert_eq(λentry.stage,"open");
+}
+
+fn test_bad_kind() {
+    try { validate({"title":"a","project":"b","kind":"bad"}); }
+    catch (λfield) { assert_eq(λfield.field,"kind"); return; }
+    assert_eq(false,true);
+}

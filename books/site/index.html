@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>План учёбы</title>
+<style>
+body{font:18px/1.5 system-ui;margin:8vh auto;max-width:34em;padding:1em;color:#213650}
+input,button{font:inherit;padding:.5em;max-width:90%}
+li{margin:.7em 0;overflow-wrap:anywhere}
+</style>
+<h1>План учёбы</h1>
+<form>
+  <label>Задача <input required maxlength="200"></label>
+  <button>Добавить</button>
+</form>
+<p role="status"></p>
+<ul></ul>
+<script>
+const form = document.querySelector('form');
+const input = document.querySelector('input');
+const list = document.querySelector('ul');
+const note = document.querySelector('p');
+
+async function refresh() {
+  const r = await fetch('/tasks');
+  if (!r.ok) throw Error('Чтение не удалось');
+  const rows = await r.json();
+  list.replaceChildren();
+  for (const row of rows) {
+    const li = document.createElement('li');
+    li.textContent = row.title;
+    list.append(li);
+  }
+  note.textContent = 'Всего задач — ' + rows.length;
+}
+
+form.onsubmit = async event => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const r = await fetch('/tasks', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({title:input.value})
+    });
+    if (!r.ok) throw Error('Проверь задачу. HTTP ' + r.status);
+    form.reset();
+    await refresh();
+  } catch (e) { note.textContent = e.message; }
+  finally { button.disabled = false; }
+};
+refresh().catch(e => note.textContent = e.message);
+</script>
+</html>

@@ -1,3 +1,5 @@
+from contextlib import closing
+import sqlite3
 import http.client
 import json
 from pathlib import Path
@@ -38,6 +40,34 @@ class Web(unittest.TestCase):
             return result
         finally:
             connection.close()
+
+    def test_busy_begin_and_commit(self):
+        from liza.webtest import request
+        self.start()
+        for begin in ("BEGIN IMMEDIATE", "BEGIN"):
+            with self.subTest(begin=begin), closing(sqlite3.connect(self.db)) as lock:
+                lock.execute(begin)
+                lock.execute("SELECT * FROM tasks").fetchall()
+                self.assertEqual(self.request("GET", "/tasks", 200), [])
+                reply = request(self.http.server_address, "POST", "/tasks", {"title":"pending"})
+                self.assertEqual(reply["status"], 503)
+                self.assertEqual(reply["body"]["code"], "database_busy")
+                self.assertEqual(reply["headers"]["retry-after"], "1")
+            self.assertEqual(self.request("GET", "/tasks", 200), [])
+        self.request("POST", "/tasks", 201, {"title":"ok"})
+
+    def test_request_identity(self):
+        from liza.webtest import request
+        self.start(compile_text('fn handle(r){return response(200,r.request_id);}'))
+        a,b = [request(self.http.server_address,"GET","/",None) for _ in range(2)]
+        self.assertNotEqual(a["body"],b["body"])
+        for result in (a,b):
+            self.assertEqual(result["body"],result["headers"]["x-request-id"])
+
+    def test_bad_sql_is_not_busy(self):
+        from liza.data import Data
+        with self.assertRaisesRegex(ValueError, "no such table"), Data(self.db, write=True) as data:
+            data.sql("SELECT * FROM missing", [])
 
     def test_crud_and_restart(self):
         self.start()

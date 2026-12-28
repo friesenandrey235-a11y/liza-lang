@@ -48,9 +48,13 @@ class Liza31(unittest.TestCase):
                 result = request("PATCH", "/items/secret?token=hidden", {"x":"value"})
             self.assertEqual(result["status"], 422)
             self.assertEqual(result["body"]["field"], "private")
+            rid = result["headers"]["x-request-id"]
+            self.assertRegex(rid, r"^[0-9a-f]{32}$")
+            duration = result["headers"]["server-timing"].split("=")[1]
+            self.assertGreaterEqual(float(duration),0)
             self.assertEqual(log.getvalue(), (
                 "PATCH /items/{id} → edit · HTTP 422 неизвестное поле"
-                " · SQL-вызовов 1 · транзакция SQLite: откат\n" if enabled else ""))
+                " · SQL-вызовов 1 · транзакция SQLite: откат" f" · id={rid} · {duration} ms\n" if enabled else ""))
 
     def test_lesson(self):
         result = cli("run", EX / "lesson31.liza")

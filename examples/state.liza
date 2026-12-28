@@ -1,0 +1,10 @@
+enum State { Open, Active, Done }
+
+fn label(state: State): string {
+    return match (state) {
+        State::Open => "Новая",
+        State::Active => "В работе",
+        State::Done => "Готово"
+    };
+}
+print(label(State::Active));

@@ -1,0 +1,144 @@
+import "pkg/betty";
+
+namespace EntryRules {
+    fn text(λvalue, λmax: int, λfield: string): string {
+        if !is_string(λvalue) || len(trim(λvalue)) == 0 || len(λvalue) > λmax { throw {"field":λfield}; }
+        return trim(λvalue);
+    }
+
+    fn choice(λvalue, λallowed: list, λfield: string): string {
+        if λvalue ∉ λallowed { throw {"field":λfield}; }
+        return λvalue;
+    }
+}
+
+final class Entry extends RevisionModel {
+    fn table(): string { return "entries"; }
+    fn fields(): list { return ["project","kind","title","note","stage"]; }
+}
+
+fn validate(λbody): object {
+    if !is_object(λbody) { throw {"field":"body"}; }
+    λnote := get(λbody, "note", "");
+    if !is_string(λnote) || len(λnote) > 5000 { throw {"field":"note"}; }
+    return {
+        "project": EntryRules::text(get(λbody, "project", null), 48, "project"),
+        "title": EntryRules::text(get(λbody, "title", null), 120, "title"),
+        "kind": EntryRules::choice(get(λbody, "kind", "task"), ["task","experiment","note"], "kind"),
+        "stage": EntryRules::choice(get(λbody, "stage", "open"), ["open","active","done"], "stage"),
+        "note": trim(λnote)
+    };
+}
+
+fn check_input(λreq, λnext) {
+    try { return λnext(λreq); }
+    catch (λerror) {
+        if !is_object(λerror) || !is_string(λerror?.field) { throw λerror; }
+        return response(422, {"error":"Проверьте данные", "field": λerror.field});
+    }
+}
+
+fn valid_path(λreq, λnext) {
+    λid := λreq.params.id;
+    if len(λid) > 19 || λid[0] == "0" { return response(404,"Запись не найдена"); }
+    for λc in λid {
+        if λc ∉ "0123456789" { return response(404,"Запись не найдена"); }
+    }
+    return λnext(λreq);
+}
+
+final class JournalController extends Controller {
+    fn store(λr: object): object {
+        λerror := new Input(λr).rejectUnknown(new Entry(object()).fields());
+        if λerror != null { return λerror; }
+        λentry := new Entry(validate(λr.body));
+        return λthis.created(λentry.insert());
+    }
+
+    fn read(λr: object): object {
+        λentry := new Entry(object());
+        if !λentry.find(λr.params.id) { return λthis.missing(); }
+        return λthis.ok(λentry.data());
+    }
+
+    fn edit(λr: object): object {
+        λentry := new Entry(object());
+        λid := λr.params.id;
+        if !λentry.find(λid) { return λthis.missing(); }
+        λold := λentry.data();
+        if !is_object(λr.body) { return λthis.invalid("body"); }
+        λrev := λr.body?.revision;
+        λconflict := response(409,"Запись изменилась. Обновите журнал.");
+        if !is_int(λrev) || λold.revision != λrev { return λconflict; }
+        if λr.method == "DELETE" {
+            if !λentry.deleteAt(λrev) { return λconflict; }
+            return response(204,null);
+        }
+        λerror := new Input(λr).rejectUnknown(λentry.fields() + ["revision","id","updated"]);
+        if λerror != null { return λerror; }
+        λdata := validate({...λold, ...λr.body});
+        λchanged := false;
+        for λkey in λentry.fields() {
+            if !json_equal(λdata[λkey], λold[λkey]) { λchanged = true; }
+        }
+        if !λchanged { return λthis.ok(λold); }
+        if !λentry.replace(λdata, λrev) { return λconflict; }
+        return λthis.ok(λentry.data());
+    }
+
+    static fn page(λreq: object): object {
+        λw := PageWindow::parse(λreq.query);
+        if λw == null { return response(400,"Invalid pagination"); }
+        λfilters := object();
+        if λreq.query?.project != null { λfilters = {"project":λreq.query.project}; }
+        return response(200,new Entry(object()).page(λw.limit,λw.before,λfilters));
+    }
+
+    static fn browse(λr: object): object {
+        let w = PageWindow::parse(λr.query);
+        if w == null { return response(400,"Invalid pagination"); }
+        let where = " FROM entries WHERE 1=1";
+        let args = [];
+        for field in ["project","stage"] {
+            let value = get(λr.query,field,"");
+            if value != "" {
+                where = where + " AND " + field + "=?";
+                args = args + [value];
+            }
+        }
+        let q = λr.query?.q ?? "";
+        if q != "" {
+            let clause = "instr(liza_lower(title || char(10) || note || char(10) || project),liza_lower(?))";
+            if db_driver() == "postgresql" {
+                clause = "strpos(lower(title || chr(10) || note || chr(10) || project),lower(?))";
+            }
+            where = where + " AND " + clause + ">0";
+            args = args + [q];
+        }
+        let totals = sql("SELECT kind, COUNT(*) AS n" + where + " GROUP BY kind",args);
+        let kind = λr.query?.kind ?? "";
+        if kind != "" { where = where + " AND kind=?"; args = args + [kind]; }
+        if w.before != null { where = where + " AND id<?"; args = args + [w.before]; }
+        let rows = sql("SELECT *" + where + " ORDER BY id DESC LIMIT ?",args + [w.limit+1]);
+        let projects = sql("SELECT DISTINCT project FROM entries ORDER BY project",[]);
+        return response(200,{...PageWindow::finish(rows,w.limit),"totals":totals,"projects":projects});
+    }
+
+    static fn index(λreq: object): object {
+        λproject := λreq.query?.project;
+        if λproject != null {
+            return response(200,sql("SELECT * FROM entries WHERE project=? ORDER BY id DESC",[λproject]));
+        }
+        return response(200,sql("SELECT * FROM entries ORDER BY id DESC",[]));
+    }
+
+    static fn show(λreq: object): object {
+        return Pipeline::run(λreq,[valid_path],new JournalController().read);
+    }
+    static fn create(λreq: object): object {
+        return Pipeline::run(λreq,[check_input],new JournalController().store);
+    }
+    static fn change(λreq: object): object {
+        return Pipeline::run(λreq,[valid_path,check_input],new JournalController().edit);
+    }
+}

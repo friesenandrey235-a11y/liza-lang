@@ -1,0 +1,20 @@
+# Только для пустой тестовой БД.
+import "template/app/framework/betty.liza";
+sql("CREATE TABLE betty_migrations(name TEXT PRIMARY KEY, applied TEXT DEFAULT CURRENT_TIMESTAMP)", []);
+sql("INSERT INTO betty_migrations(name) VALUES ('old')", []);
+fn first() { sql("CREATE TABLE history_probe(value TEXT)", []); }
+fn second() { sql("INSERT INTO history_probe VALUES ('once')", []); }
+Schema::apply("z_create", first);
+Schema::apply("a_insert", second);
+Schema::apply("a_insert", second);
+sql("UPDATE betty_migrations SET applied='2026-01-01 00:00:00'", []);
+let steps = Schema::history();
+let details = Schema::historyDetails();
+assert_json(steps[0], {"name":"old","applied":"2026-01-01 00:00:00"});
+assert_eq(len(steps), 3);
+assert_eq(steps[1].name, "z_create");
+assert_eq(steps[2].name, "a_insert");
+assert_eq(details[0].seq, null);
+assert_eq(details[1].seq < details[2].seq, true);
+assert_eq(len(sql("SELECT * FROM history_probe", [])), 1);
+print("Migration history OK");

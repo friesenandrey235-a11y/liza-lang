@@ -6,7 +6,7 @@ interface Tasks {
     fn remove(λid: string): bool;
 }
 
-final class SQLiteTasks implements Tasks {
+final class SqlTasks implements Tasks {
     fn all(λstatus: ?string): list {
         if λstatus == null {
             return sql("SELECT id,title,status FROM tasks ORDER BY id", []);
@@ -21,6 +21,9 @@ final class SQLiteTasks implements Tasks {
     }
 
     fn add(λtitle: string): object {
+        if db_driver() == "postgresql" {
+            return sql("INSERT INTO tasks(title,status) VALUES (?, 'open') RETURNING id,title,status", [λtitle])[0];
+        }
         λsaved := sql("INSERT INTO tasks(title,status) VALUES (?, 'open')", [λtitle]);
         return {"id": λsaved.last_id, "title": λtitle, "status": "open"};
     }

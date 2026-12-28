@@ -1,0 +1,21 @@
+import "stack_machine.liza";
+
+fn failure(program) {
+    try { evaluate(program); }
+    catch (reason) { return reason; }
+    return null;
+}
+
+fn test_calculate() {
+    assert_eq(evaluate([2,3,4,"*","+"]),14);
+    assert_eq(evaluate([2,3,"+",4,"*"]),20);
+    assert_eq(evaluate([9,5,"-"]),4);
+    assert_eq(evaluate([5,9,"-"]),-4);
+}
+
+fn test_reject() {
+    assert_eq(failure([]),"result");
+    assert_eq(failure([1,2]),"result");
+    assert_eq(failure([3,"*"]),"underflow");
+    assert_eq(failure([1,2,"/"]),"unknown");
+}

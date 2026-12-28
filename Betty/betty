@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Команды проекта Betty. Требуется Liza 3.5."""
+"""Команды проекта Betty. Требуется Liza 4.1."""
 import argparse
 import os
 from pathlib import Path
@@ -12,12 +12,12 @@ ROOT = Path(__file__).resolve().parent
 
 def main():
     parser = argparse.ArgumentParser(prog="betty")
-    parser.add_argument("--version", action="version", version="Betty 1.0.0")
+    parser.add_argument("--version", action="version", version="Betty 2.1.0")
     commands = parser.add_subparsers(dest="cmd", required=True)
     if (ROOT / "template").is_dir():
         commands.add_parser("new").add_argument("directory", type=Path)
     commands.add_parser("routes")
-    commands.add_parser("migrate").add_argument("--db", default="tasks.sqlite3")
+    migrate = commands.add_parser("migrate")
     commands.add_parser("migrations").add_argument("--db", type=Path, required=True)
     tests = commands.add_parser("test")
     serve = commands.add_parser("serve")
@@ -25,7 +25,11 @@ def main():
         command.add_argument("--explain", action="store_true", help="Пояснять запросы HTTP")
     serve.add_argument("--index")
     serve.add_argument("--port", type=int, default=8080)
-    serve.add_argument("--db", default="tasks.sqlite3")
+    serve.add_argument("--users")
+    for command in (serve, migrate):
+        db_options = command.add_mutually_exclusive_group()
+        db_options.add_argument("--db", default="tasks.sqlite3")
+        db_options.add_argument("--postgres", action="store_true")
     args = parser.parse_args()
     if args.cmd == "new":
         shutil.copytree(ROOT / "template", args.directory,
@@ -39,8 +43,13 @@ def main():
         try:
             db = sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)
             try:
-                for name, applied in db.execute("SELECT name,applied FROM betty_migrations ORDER BY rowid"):
-                    print(f"{applied}  {name}")
+                query = "SELECT name,applied,NULL FROM betty_migrations ORDER BY rowid"
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='betty_migration_order'").fetchone():
+                    query = ("SELECT m.name,m.applied,o.seq FROM betty_migrations m "
+                             "LEFT JOIN betty_migration_order o ON o.name=m.name "
+                             "ORDER BY CASE WHEN o.seq IS NULL THEN 0 ELSE 1 END,o.seq,m.rowid")
+                for name, applied, seq in db.execute(query):
+                    print(f"{applied}  {name}" + (" [без номера]" if seq is None else ""))
             finally:
                 db.close()
         except sqlite3.Error as exc:
@@ -55,13 +64,17 @@ def main():
         subprocess.run([binary, *arguments], check=True)
 
     extra = ["--explain"] if getattr(args, "explain", False) else []
+    if args.cmd in ("serve", "migrate"):
+        extra += ["--postgres"] if args.postgres else ["--db", args.db]
+    if getattr(args,"users",None):
+        extra += ["--users", args.users]
     if args.cmd == "test":
         run("test", "checks.liza")
         run("test", "http_tests.liza", "--app", "main.liza", *extra)
     elif args.cmd == "migrate":
-        run("run", "main.liza", "--db", args.db)
+        run("run", "main.liza", *extra)
     elif args.cmd == "serve":
-        run("serve", "main.liza", "--port", str(args.port), "--db", args.db, *(["--index", args.index] if args.index else []), *extra)
+        run("serve", "main.liza", "--port", str(args.port), *(["--index", args.index] if args.index else []), *extra)
     else:
         run("routes", "main.liza")
 

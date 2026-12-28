@@ -13,12 +13,14 @@ class Explanation:
     def observe(self, name, ins, stack, depth):
         self.counts[name] += 1
         self.depth = max(self.depth, depth)
-        if ins.op not in ("IF_FALSE", "CALL", "INVOKE", "RETURN", "THROW", "NEW"):
+        if ins.op not in ("MATCH", "IF_FALSE", "CALL", "INVOKE", "RETURN", "THROW", "NEW"):
             return
         if len(self.events) >= 40:
             self.skipped += 1
             return
-        if ins.op == "IF_FALSE":
+        if ins.op == "MATCH":
+            event = "выбор ветви match"
+        elif ins.op == "IF_FALSE":
             event = "условие истинно" if stack[-1] else "условие ложно"
         elif ins.op in ("CALL", "NEW"):
             event = ("вызов " if ins.op == "CALL" else "создание ") + ins.arg[0]

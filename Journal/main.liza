@@ -1,0 +1,14 @@
+import "journal.liza";
+
+route GET "/api/entries" => JournalController::index;
+route GET "/api/entries/browse" => JournalController::browse;
+route GET "/api/entries/page" => JournalController::page;
+route GET "/api/entries/{id}" => JournalController::show;
+route POST "/api/entries" => JournalController::create;
+route PATCH "/api/entries/{id}" => JournalController::change;
+route DELETE "/api/entries/{id}" => JournalController::change;
+
+fn initialize() {
+    sql("CREATE TABLE entries(id " + Schema::idColumn() + ", project TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, note TEXT NOT NULL, stage TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)", []);
+}
+Schema::apply("001_entries", initialize);

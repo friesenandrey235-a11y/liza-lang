@@ -50,7 +50,7 @@ final class TaskController extends Controller {
     }
 }
 
-fn controller(): TaskController { return new TaskController(new SQLiteTasks()); }
+fn controller(): TaskController { return new TaskController(new SqlTasks()); }
 fn list_tasks(λreq: object): object { return controller().index(λreq); }
 fn create_task(λreq: object): object { return controller().store(λreq); }
 fn show_task(λreq: object): object { return controller().show(λreq); }

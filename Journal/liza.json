@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "betty": "vendor/betty"
+  },
+  "entry": "main.liza",
+  "name": "journal",
+  "version": "0.6.0"
+}

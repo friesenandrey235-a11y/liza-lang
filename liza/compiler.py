@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from .frontend import Error, Token
 from .bridge import TYPES
 from .routing import compile_routes
-from .objects import link, valid_type, require
+from .objects import Variant, link, valid_type, require
 
 
 class Program(dict):
@@ -83,6 +83,13 @@ class Compiler:
         self.emit(body, "RETURN")
         self.program[name] = self.code
 
+    def variant(self, node):
+        kind, case = node.value
+        typ = self.program.layouts.get(kind)
+        if not typ or typ.kind != "enum" or case not in typ.flags:
+            raise Error(node.pos, f"Неизвестный вариант {kind}::{case}")
+        return Variant(kind, case)
+
     def visit(self, n):
         op, v, args = n.op, n.value, n.children
         if op == "block":
@@ -92,7 +99,7 @@ class Compiler:
             self.scopes.pop()
         elif op == "import":
             raise Error(n.pos, "import доступен в файлах .liza")
-        elif op in ("fn", "external", "route", "class", "trait", "interface"):
+        elif op in ("fn", "external", "route", "class", "trait", "interface", "enum"):
             return  # отдельная секция, компилируется в build
         elif op in ("let", "assign"):
             self.visit(args[0])
@@ -107,6 +114,35 @@ class Compiler:
                 raise Error(n.pos, "Нельзя менять λthis")
             self.check(args[0], self.types.get(target, "any"))
             self.emit(n, "DECLARE" if op == "let" else "STORE", target)
+        elif op == "variant":
+            self.emit(n, "CONST", self.variant(n))
+        elif op == "match":
+            subject, *arms = args
+            if not arms or arms[0].value is None:
+                raise Error(n.pos, "В match нужен хотя бы один вариант enum")
+            kind = self.variant(arms[0]).kind
+            self.visit(subject)
+            self.check(subject, kind)
+            dispatch = self.emit(n, "MATCH", None)
+            targets, fallback, ends = {}, None, []
+            for arm in arms:
+                if arm.value is None:
+                    if arm is not arms[-1]:
+                        raise Error(arm.pos, "else должен завершать match")
+                    fallback = len(self.code)
+                else:
+                    case = self.variant(arm)
+                    if case.kind != kind or case.name in targets:
+                        raise Error(arm.pos, "Повтор или другой тип варианта match")
+                    targets[case.name] = len(self.code)
+                self.visit(arm.children[0])
+                ends.append(self.emit(arm, "JUMP"))
+            missing = set(self.program.layouts[kind].flags) - targets.keys()
+            if missing and fallback is None:
+                raise Error(n.pos, "Не покрыты варианты: " + ", ".join(sorted(missing)))
+            dispatch.arg = (targets, fallback)
+            for jump in ends:
+                jump.arg = len(self.code)
         elif op == "var":
             if v == "π":
                 self.emit(n, "PI")

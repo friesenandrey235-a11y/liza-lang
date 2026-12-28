@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Liza Lab</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><b><i>λ</i> Liza Lab</b><button id="history">Мои работы</button></header>
+<nav><button>Графы</button><button>Множества</button><button>Матрицы</button></nav>
+<main>
+<div id="number"></div><h1></h1><p id="lead"></p>
+<section id="graph">
+<div class="board"><svg viewBox="0 0 332 218" aria-label="Граф из шести вершин"></svg>
+<div class="legend"><span>● Текущая</span><span>● В очереди</span><span>● Пройдена</span></div></div>
+<div class="row"><label>Старт <select id="start"></select></label><button id="edit">Изменить рёбра</button></div>
+<div id="edges" hidden></div>
+<article><div id="step"></div><p id="explain" aria-live="polite"></p><div id="queue"></div></article>
+<div class="row"><button id="back" aria-label="Назад">←</button><button class="primary" id="next">Дальше →</button></div>
+</section>
+<section id="sets" hidden>
+<div class="board"><svg viewBox="0 0 332 218"><circle cx="115" cy="112" r="88" stroke="#5e57dd" fill="#6559e428"/><circle cx="217" cy="112" r="88" stroke="#208d81" fill="#71ddad44"/><text x="58" y="30">A</text><text x="274" y="30">B</text><g id="regions"></g></svg></div>
+<div id="choices"></div><article id="formula"></article>
+</section>
+<section id="matrix" hidden>
+<div id="grid" class="board"></div><article id="multiply" aria-live="polite"></article>
+</section>
+<details><summary>Проверь себя</summary><p id="question"></p><form><input aria-label="Ответ" type="number" required placeholder="Твой ответ"><button>Проверить</button></form><p role="status" id="grade"></p></details>
+<details><summary>Исходный код Liza</summary><pre></pre></details>
+<button id="save" class="primary">Сохранить работу</button><p id="notice" role="status"></p>
+</main>
+<aside hidden><h1>Мои работы</h1><p>Последние 40 работ на этом устройстве. Нажми, чтобы продолжить.</p><div id="saved"></div></aside>
+<script src="lessons.js"></script><script src="runtime.js"></script><script src="app.js"></script>
+</body></html>

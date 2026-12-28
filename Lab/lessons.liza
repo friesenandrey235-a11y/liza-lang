@@ -1,0 +1,57 @@
+# Очередь содержит вершины в порядке открытия. head отделяет уже обработанные.
+fn bfs(matrix, start) {
+    let queue = [start];
+    let head = 0;
+    let steps = [];
+    while head < len(queue) {
+        let v = queue[head];
+        head = head + 1;
+        let added = [];
+        let i = 0;
+        while i < len(matrix) {
+            if matrix[v][i] == 1 && i ∉ queue {
+                queue = queue + [i];
+                added = added + [i];
+            }
+            i = i + 1;
+        }
+        steps = steps + [{"vertex":v, "added":added,
+            "waiting":slice(queue,head,len(queue)), "done":slice(queue,0,head)}];
+    }
+    return steps;
+}
+
+# Разбиение двух множеств на непересекающиеся области.
+fn regions(a,b) {
+    let left = [];
+    let common = [];
+    let right = [];
+    let i = 0;
+    while i < len(a) {
+        if a[i] ∈ b { common = common + [a[i]]; }
+        else { left = left + [a[i]]; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < len(b) {
+        if b[i] ∉ a { right = right + [b[i]]; }
+        i = i + 1;
+    }
+    return [left,common,right];
+}
+
+fn product(matrix, vector) {
+    let result = [];
+    let i = 0;
+    while i < len(matrix) {
+        let total = 0;
+        let j = 0;
+        while j < len(vector) {
+            total = total + matrix[i][j] * vector[j];
+            j = j + 1;
+        }
+        result = result + [total];
+        i = i + 1;
+    }
+    return result;
+}

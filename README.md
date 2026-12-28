@@ -1,10 +1,12 @@
-# Liza 3.5.0 · Developing Lab
+# Liza 4.1.0 · Developing Lab
+
+[Выпуск 4.1 и Betty 2.1](docs/LIZA-4.1.md) · [Liza Lab для Android](Lab/README.md) · [Journal](Journal/README.md) · [Написать свою виртуальную машину](docs/BUILD-YOUR-VM.md)
 
 Liza — учебный язык серверной разработки с собственным компилятором и виртуальной машиной на Python. В комплекте есть локальный HTTP-сервер, JSON, SQLite и тестовый клиент.
 
-**[Расширение VS Code 3.5.0](dist/liza-language-3.5.0.vsix)** · [Установка](docs/VSCODE.md) · [Изменения 3.5](docs/LIZA-3.5.md) · [Курс HTML](course35/Liza-3.5-Course.html) · [Курс PDF](course35/Liza-3.5-Course.pdf)
+**[Расширение VS Code 4.1.0](dist/liza-language-4.1.0.vsix)** · [Установка](docs/VSCODE.md) · [Изменения 3.5](docs/LIZA-3.5.md) · [Курс HTML](course35/Liza-3.5-Course.html) · [Курс PDF](course35/Liza-3.5-Course.pdf)
 
-[Betty 1.0](Betty/README.md) — самостоятельный фреймворк. Для проверки из корня выполните `(cd Betty/template && ../betty test)`. Journal в этот репозиторий не входит.
+**Учебники PDF** · [Установка в VS Code](books/Liza-4.1-VSCode.pdf) · [Первый сайт](books/Liza-4.1-Web.pdf) · [Компилятор и виртуальная машина](books/Liza-4.1-Developer.pdf)
 
 Требуется Python 3.10+ с SQLite. В VS Code выберите Extensions: Install from VSIX..., откройте свой файл hello.liza и нажмите ▶.
 
@@ -22,7 +24,7 @@ print("Привет, " + λname + "!");
 ./liza-cli run examples/functions.liza
 ~~~
 
-Betty поставляется как отдельный проект. Ниже показан встроенный шаблон Liza Web. Публичная база сравнения — версия 1.0.0. [Технический аудит](docs/AUDIT-1.0.md) · [Создание REST API](docs/WEB.md) · [Работа в редакторах](docs/EDITORS.md)
+Betty поставляется как отдельный проект. Ниже показан встроенный шаблон Liza Web. Историческая база сравнения — версия 1.0.0. [Технический аудит](docs/AUDIT-1.0.md) · [Создание REST API](docs/WEB.md) · [Работа в редакторах](docs/EDITORS.md)
 
 ~~~sh
 ./liza-cli new workshop --api

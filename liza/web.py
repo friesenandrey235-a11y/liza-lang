@@ -1,9 +1,13 @@
 """Локальный учебный HTTP-сервер. Один запрос — одна ВМ и транзакция."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import sys
+from time import perf_counter_ns
+from uuid import uuid4
 from urllib.parse import parse_qsl, unquote, urlsplit
 
-from .data import Data, decode, encode
+from .identity import identify
+from .views import Page
+from .data import DatabaseBusy, database, decode, encode
 from .frontend import Error
 from .vm import execute
 from .routing import resolve
@@ -26,7 +30,7 @@ class Application:
         self.limit = 100000 if limit is None else limit
 
     def initialize(self):
-        with Data(self.db) as data:
+        with database(self.db, write=True) as data:
             execute(self.program, data=data, limit=self.limit)
 
     def dispatch(self, request, explanation=None):
@@ -51,7 +55,7 @@ class Application:
             request["params"] = params
         if method == "HEAD":
             request["method"] = "GET"
-        with Data(self.db) as data:
+        with database(self.db, write=method in ("POST", "PUT", "PATCH", "DELETE")) as data:
             if explanation is not None:
                 explanation.update(action=action, data=data)
             result = execute(self.program, data=data, limit=self.limit,
@@ -61,6 +65,11 @@ class Application:
             status = result.get("status")
             if type(status) is not int or not (200 <= status <= 599) or status in (205, 304):
                 raise ValueError("Недопустимый статус JSON-ответа")
+            if status == 200 and isinstance(result["body"], Page):
+                return 200, result["body"].text.encode("utf-8"), {
+                    "Content-Type": "text/html; charset=utf-8",
+                    "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+                }
             if status >= 400:
                 raise Reject(status, result["body"])
             if status == 204:
@@ -94,6 +103,11 @@ class Handler(BaseHTTPRequestHandler):
         values = self.headers.get_all("Content-Length", ["0"])
         if len(values) != 1 or not values[0].isascii() or not values[0].isdigit():
             raise Reject(400, "Invalid Content-Length")
+        principal = None
+        if self.server.users is not None:
+            principal = identify(self.server.users, self.headers.get_all("Authorization", []))
+            if principal is None:
+                raise Reject(401, "Unauthorized")
         length = int(values[0])
         if length > MAX_BODY:
             raise Reject(413, "Body too large")
@@ -112,15 +126,18 @@ class Handler(BaseHTTPRequestHandler):
         query = dict(pairs)
         if self.server.app.program.routes and len(pairs) != len(query):
             raise Reject(400, "Repeated query parameter")
-        return {"method": self.command, "path": path, "parts": path.strip("/").split("/"),
+        return {"user": principal, "method": self.command, "path": path, "parts": path.strip("/").split("/"),
                 "query": query, "body": body}
 
     def handle_api(self):
+        request_id = uuid4().hex
+        started = perf_counter_ns()
         headers = {}
         explanation = {} if self.server.explain else None
         try:
             try:
                 request = self.read_request()
+                request["request_id"] = request_id
             except (ValueError, RecursionError, TimeoutError):
                 raise Reject(400, "Invalid request or JSON") from None
             status, payload, headers = self.server.app.dispatch(request, explanation)
@@ -139,9 +156,17 @@ class Handler(BaseHTTPRequestHandler):
                 payload = encode({"error": body} if isinstance(body, str) else body).encode("utf-8")
             except (ValueError, TypeError, RecursionError):
                 status, payload = 500, b'{"error":"Invalid response"}'
+        except DatabaseBusy:
+            status, payload = 503, b'{"error":"Database temporarily unavailable","code":"database_busy"}'
+            headers["Retry-After"] = "1"
+            if explanation is not None:
+                explanation["reason"] = "база занята"
         except (Error, ValueError, TypeError, RecursionError) as error:
-            print(f"Liza HTTP: {error}", file=sys.stderr)
+            print(f"Liza HTTP [{request_id}]: {error}", file=sys.stderr)
             status, payload = 500, b'{"error":"Handler failed"}'
+        elapsed = (perf_counter_ns() - started) / 1_000_000
+        headers["X-Request-ID"] = request_id
+        headers["Server-Timing"] = f"app;dur={elapsed:.3f}"
         if explanation is not None:
             # Только метаданные программы и счётчики. Не печатаем ввод клиента.
             data = explanation.get("data")
@@ -150,8 +175,10 @@ class Handler(BaseHTTPRequestHandler):
             reason = explanation.get("reason", "")
             print(f"{self.command} {route} → {action} · HTTP {status} {reason}".rstrip()
                   + f" · SQL-вызовов {data.statements if data else 0}"
-                  + f" · транзакция SQLite: {data.transaction if data else 'нет'}",
-                  file=sys.stderr, flush=True)
+                  + f" · транзакция {data.dialect if data else self.server.dialect}: {data.transaction if data else 'нет'}"
+                  + f" · id={request_id} · {elapsed:.3f} ms", file=sys.stderr, flush=True)
+        if status == 401:
+            headers["WWW-Authenticate"] = "Bearer"
         self.send_response(status)
         for key, value in headers.items():
             self.send_header(key, value)
@@ -168,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
     do_OPTIONS = do_HEAD = do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_api
 
 
-def server(program, db=None, port=0, limit=None, index=None, explain=False):
+def server(program, db=None, port=0, limit=None, index=None, explain=False, users=None):
     app = Application(program, db, limit)
     if index is not None:
         if not program.routes or any(route.path == "/" for route in program.routes):
@@ -182,11 +209,14 @@ def server(program, db=None, port=0, limit=None, index=None, explain=False):
         raise
     httpd.app = app
     httpd.explain = explain
+    httpd.users = users
+    from .postgres import POSTGRES
+    httpd.dialect = "PostgreSQL" if db is POSTGRES else "SQLite"
     return httpd
 
 
-def serve(program, db, port, limit, index=None, explain=False):
-    with server(program, db, port, limit, index, explain) as httpd:
+def serve(program, db, port, limit, index=None, explain=False, users=None):
+    with server(program, db, port, limit, index, explain, users) as httpd:
         print(f"Liza · http://127.0.0.1:{httpd.server_port} · Ctrl+C для выхода", flush=True)
         try:
             httpd.serve_forever()

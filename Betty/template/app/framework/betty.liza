@@ -7,6 +7,47 @@ abstract class Controller {
     }
 }
 
+# Разбирает параметры HTTP один раз. Пустой или переполненный курсор отвергается.
+final class PageWindow {
+    static fn parse(λquery: object): ?object {
+        λsize := λquery?.limit ?? "20";
+        λbefore := λquery?.before;
+        for λvalue in [λsize, λbefore ?? "1"] {
+            if !is_string(λvalue) || len(λvalue) == 0 || len(λvalue) > 19 || λvalue[0] == "0" { return null; }
+            for λc in λvalue {
+                if λc ∉ "0123456789" { return null; }
+            }
+        }
+        λlimit := json_decode(λsize);
+        λcursor := json_decode(λbefore ?? "null");
+        if λlimit > 100 || (λcursor != null && λcursor > 9223372036854775807) { return null; }
+        return {"limit":λlimit,"before":λcursor};
+    }
+
+    static fn finish(λrows: list, λlimit: int): object {
+        if λlimit < 1 || λlimit > 100 { throw "Invalid page size"; }
+        λcursor := null;
+        if len(λrows) > λlimit {
+            λrows = slice(λrows,0,λlimit);
+            λcursor = λrows[λlimit - 1].id;
+        }
+        return {"items":λrows,"next":λcursor};
+    }
+}
+
+final class Rules {
+    static fn length(λtext, λmin: int, λmax: int): bool {
+        return is_string(λtext) && len(trim(λtext)) >= λmin && len(trim(λtext)) <= λmax;
+    }
+
+    static fn oneOf(λvalue, λchoices: list): bool {
+        for λchoice in λchoices {
+            if json_equal(λchoice,λvalue) { return true; }
+        }
+        return false;
+    }
+}
+
 final class Input {
     private λbody;
 
@@ -44,11 +85,29 @@ final class Input {
 final class Schema {
     private static fn ensure(): void {
         sql("CREATE TABLE IF NOT EXISTS betty_migrations(name TEXT PRIMARY KEY, applied TEXT DEFAULT CURRENT_TIMESTAMP)", []);
+        sql("CREATE TABLE IF NOT EXISTS betty_migration_order(seq " + Schema::idColumn() + ", name TEXT NOT NULL UNIQUE REFERENCES betty_migrations(name) ON DELETE CASCADE)", []);
     }
 
     static fn history(): list {
+        return Schema::orderedHistory(false);
+    }
+
+    static fn historyDetails(): list {
+        return Schema::orderedHistory(true);
+    }
+
+    static fn orderedHistory(λdetails: bool): list {
         Schema::ensure();
-        return sql("SELECT name,applied FROM betty_migrations ORDER BY rowid", []);
+        λlegacy := "m.rowid";
+        if db_driver() == "postgresql" { λlegacy = "m.applied,m.name"; }
+        λcolumns := "m.name,m.applied";
+        if λdetails { λcolumns = λcolumns + ",o.seq AS seq"; }
+        return sql("SELECT " + λcolumns + " FROM betty_migrations m LEFT JOIN betty_migration_order o ON o.name=m.name ORDER BY CASE WHEN o.seq IS NULL THEN 0 ELSE 1 END,o.seq," + λlegacy, []);
+    }
+
+    static fn idColumn(): string {
+        if db_driver() == "postgresql" { return "BIGSERIAL PRIMARY KEY"; }
+        return "INTEGER PRIMARY KEY AUTOINCREMENT";
     }
 
     static fn apply(λname: string, λmigrate: callable): void {
@@ -57,6 +116,7 @@ final class Schema {
         if len(sql("SELECT name FROM betty_migrations WHERE name=?", [λname])) == 0 {
             λmigrate();
             sql("INSERT INTO betty_migrations(name) VALUES (?)", [λname]);
+            sql("INSERT INTO betty_migration_order(name) VALUES (?)", [λname]);
         }
     }
 }
@@ -97,16 +157,27 @@ abstract class Model {
         }
         for λfield in keys(λwhere) {
             if λfield ∉ λthis.fields() { throw "Unknown filter"; }
-            λquery = λquery + " AND " + λthis.identifier(λfield) + " IS ?";
-            λargs = λargs + [λwhere[λfield]];
+            λquery = λquery + " AND " + λthis.identifier(λfield);
+            if λwhere[λfield] == null { λquery = λquery + " IS NULL"; }
+            else {
+                λquery = λquery + " = ?";
+                λargs = λargs + [λwhere[λfield]];
+            }
         }
         λrows := sql(λquery + " ORDER BY id DESC LIMIT ?", λargs + [λlimit + 1]);
-        λcursor := null;
-        if len(λrows) > λlimit {
-            λrows = slice(λrows,0,λlimit);
-            λcursor = λrows[λlimit - 1].id;
-        }
-        return {"items":λrows,"next":λcursor};
+        return PageWindow::finish(λrows,λlimit);
+    }
+
+    fn hasMany(λchild: Model, λforeign: string, λlimit: int, λbefore: ?int): object {
+        if !is_int(λthis.λrow?.id) || λforeign ∉ λchild.fields() { throw "Invalid relation"; }
+        return λchild.page(λlimit,λbefore,with_field(object(),λforeign,λthis.λrow.id));
+    }
+
+    fn belongsTo(λparent: Model, λforeign: string): ?object {
+        if λforeign ∉ λthis.fields() { throw "Invalid relation"; }
+        λkey := get(λthis.λrow,λforeign,null);
+        if λkey == null || !λparent.find(λkey) { return null; }
+        return λparent.data();
     }
 
     fn insert(): object {
@@ -118,8 +189,13 @@ abstract class Model {
             λmarks = λmarks + ["?"];
             λvalues = λvalues + [λthis.λrow[λfield]];
         }
-        λsaved := sql("INSERT INTO " + λthis.identifier(λthis.table()) + "(" + join(",",λnames) + ") VALUES (" + join(",",λmarks) + ")", λvalues);
-        if !λthis.find(λsaved.last_id) { throw "Missing row"; }
+        λquery := "INSERT INTO " + λthis.identifier(λthis.table()) + "(" + join(",",λnames) + ") VALUES (" + join(",",λmarks) + ")";
+        if db_driver() == "postgresql" {
+            λthis.λrow = sql(λquery + " RETURNING *", λvalues)[0];
+        } else {
+            λsaved := sql(λquery, λvalues);
+            if !λthis.find(λsaved.last_id) { throw "Missing row"; }
+        }
         return λthis.data();
     }
 }

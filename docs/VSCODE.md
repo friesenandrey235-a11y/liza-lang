@@ -1,8 +1,8 @@
-# Установка Liza 3.5 в VS Code
+# Установка Liza 4.1 в VS Code
 
 Проверка проводилась на Linux x86-64. Для начала хватит Python 3.10 или новее со стандартным модулем sqlite3 и настольного VS Code. Компилятор Liza, виртуальная машина, стандартная библиотека и языковой сервер уже лежат в расширении. Глобально устанавливать пакеты Python не требуется.
 
-В версии 3.5 для обычного файла выберите команду **Liza: Запустить с объяснением** в палитре. Она выполняет программу с run --explain. Используйте только доверенный код. Шаблоны jcheck и httptest вставляют проверку контракта и заготовку HTTP-теста.
+В версии 4.1 для обычного файла выберите команду **Liza: Запустить с объяснением** в палитре. Она выполняет программу с run --explain. Используйте только доверенный код. Шаблоны jcheck и httptest вставляют проверку контракта и заготовку HTTP-теста.
 
 ## 1. Проверить программы
 
@@ -16,19 +16,19 @@ python3 -c "import sys, sqlite3; print(sys.version)"
 
 ## 2. Установить расширение
 
-1. Возьмите [liza-language-3.5.0.vsix](../dist/liza-language-3.5.0.vsix) из папки dist этого комплекта.
+1. Возьмите [liza-language-4.1.0.vsix](../dist/liza-language-4.1.0.vsix) из папки dist этого комплекта.
 2. В VS Code откройте палитру команд через Ctrl+Shift+P или на macOS через Cmd+Shift+P. Введите **Extensions: Install from VSIX...** и выберите скачанный файл. Если редактор предлагает перезагрузить окно, сделайте это.
 3. Откройте свою папку для упражнений через File → Open Folder. Расширение запускает интерпретатор и работает в доверенных рабочих пространствах. Подтверждайте доверие только для знакомого кода. Для проверки можно создать пустую папку самостоятельно.
-4. В расширениях найдите **Liza · Developing Lab** версии 3.5.0. Если прежде вручную задавали Liza: Executable, очистите это значение для встроенной версии и вызовите Developer: Reload Window.
+4. В расширениях найдите **Liza · Developing Lab** версии 4.1.0. Если прежде вручную задавали Liza: Executable, очистите это значение для встроенной версии и вызовите Developer: Reload Window.
 
 Если доступна команда code, из корня распакованных исходников можно установить расширение через терминал.
 
 ~~~sh
-code --install-extension dist/liza-language-3.5.0.vsix
+code --install-extension dist/liza-language-4.1.0.vsix
 code --list-extensions --show-versions
 ~~~
 
-Ожидаемая строка в списке — developing-lab.liza-language@3.5.0. См. [инструкцию VS Code по установке VSIX](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_install-from-a-vsix).
+Ожидаемая строка в списке — developing-lab.liza-language@4.1.0. См. [инструкцию VS Code по установке VSIX](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_install-from-a-vsix).
 
 ## 3. Запустить первую программу
 
@@ -64,3 +64,17 @@ python3 -m liza repl
 | Не видны изменения импортов | Сохраните библиотеку и обновите главный файл |
 | Сервер сообщает о занятом порте | Выполните ./liza-cli serve main.liza --db demo.sqlite3 --port 8126 в терминале Linux |
 | Нужно удалить расширение | В Extensions выберите Liza → Uninstall либо выполните code --uninstall-extension developing-lab.liza-language |
+
+## Betty 2.1 в терминале VS Code
+
+Betty поставляется в папке Betty. Из корня комплекта в Linux создайте новый проект.
+
+~~~sh
+./Betty/betty new study
+cp books/site/index.html study/index.html
+cd study
+../Betty/betty test
+../Betty/betty serve --db study.sqlite3 --index index.html --explain
+~~~
+
+Откройте http://127.0.0.1:8080/. Остановка через Ctrl+C. Подробная [инструкция PDF](../books/Liza-4.1-VSCode.pdf).

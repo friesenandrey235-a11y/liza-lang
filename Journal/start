@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+exec ./betty serve --index index.html --db journal.sqlite3 --port "${1:-8080}"

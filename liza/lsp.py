@@ -28,8 +28,11 @@ def analyze(uri, source):
         program = build(ast, ARITIES)
         definitions = {}
         for node in ast.children:
-            if node.op in ("fn", "class", "interface", "trait"):
+            if node.op in ("fn", "class", "interface", "trait", "enum"):
                 definitions[node.value[0]] = node.pos
+                if node.op == "enum":
+                    for case in node.mods:
+                        definitions[node.value[0] + "::" + case] = node.pos
                 if node.op == "class":
                     for method in node.children:
                         if method.op == "fn" and "static" in method.mods and "public" in method.mods:

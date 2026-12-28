@@ -39,7 +39,7 @@ PREC = {
     "<=": 3, ">=": 3, "∈": 3, "∉": 3, "∪": 4, "∖": 4,
     "+": 4, "-": 4, "*": 5, "/": 5, "%": 5, "∩": 5, "^": 7
 }
-RESERVED = {"let", "fn", "return", "while", "if", "else", "true", "false", "null", "π", "class", "new", "interface", "trait", "extends", "implements", "namespace", "try", "throw", "catch"}
+RESERVED = {"enum", "match", "let", "fn", "return", "while", "if", "else", "true", "false", "null", "π", "class", "new", "interface", "trait", "extends", "implements", "namespace", "try", "throw", "catch"}
 
 
 def lex(source, path=""):
@@ -173,10 +173,38 @@ class Parser:
                 members.append(Node("field", t, field, initial, (typ,), tuple(mods)))
         return Node(kind, token, (name, parent, tuple(interfaces)), tuple(members), mods=flags)
 
+    def route(self, prefix):
+        t = self.take()
+        method = self.name()
+        path = self.take()
+        try:
+            if not path.text.startswith('"'):
+                raise ValueError
+            pattern = json.loads(path.text)
+            pattern.encode("utf-8")
+        except ValueError:
+            raise Error(path, "Ожидалась строка пути") from None
+        self.take("=>")
+        action = self.name()
+        if self.accept("::"):
+            action += "::" + self.name()
+        self.take(";")
+        if not pattern.startswith("/"):
+            raise Error(path, "Маршрут начинается с /")
+        return Node("route", t, (method, prefix + pattern, action))
+
     def program(self):
         nodes = []
         while self.tok.text != "<EOF>":
-            if self.tok.text in ("class", "interface", "trait") or (
+            if self.accept("enum"):
+                t = self.tokens[self.i-1]
+                name = self.name()
+                self.take("{")
+                variants = self.sequence("}", self.name)
+                if not variants or len(set(variants)) != len(variants):
+                    raise Error(t, "Нужны неповторяющиеся варианты enum")
+                nodes.append(Node("enum", t, (name, None, ()), mods=variants))
+            elif self.tok.text in ("class", "interface", "trait") or (
                     self.tok.text in ("final", "abstract") and self.tokens[self.i+1].text == "class"):
                 nodes.append(self.class_decl())
             elif self.accept("namespace"):
@@ -187,22 +215,22 @@ class Parser:
                     nodes.append(Node("fn", fn.pos, (space + "::" + fn.value[0], fn.value[1]),
                                       fn.children, fn.types))
             elif self.tok.text == "route" and self.tokens[self.i+1].text.isidentifier():
-                t = self.take()
-                method = self.name()
-                path = self.take()
+                nodes.append(self.route(""))
+            elif self.tok.text == "group" and self.tokens[self.i+1].text.startswith('"'):
+                self.take()
+                base = self.take()
                 try:
-                    if not path.text.startswith('"'):
-                        raise ValueError
-                    pattern = json.loads(path.text)
-                    pattern.encode("utf-8")
+                    prefix = json.loads(base.text)
+                    prefix.encode("utf-8")
                 except ValueError:
-                    raise Error(path, "Ожидалась строка пути") from None
-                self.take("=>")
-                action = self.name()
-                if self.accept("::"):
-                    action += "::" + self.name()
-                self.take(";")
-                nodes.append(Node("route", t, (method, pattern, action)))
+                    raise Error(base, "Неверный префикс группы") from None
+                if not prefix.startswith("/") or prefix.endswith("/"):
+                    raise Error(base, "Ожидался префикс вида /api")
+                self.take("{")
+                while not self.accept("}"):
+                    if self.tok.text != "route":
+                        raise Error(self.tok, "В группе доступны только маршруты")
+                    nodes.append(self.route(prefix))
             elif self.tok.text == "import" and self.tokens[self.i+1].text.startswith('"'):
                 t = self.take()
                 target = self.expr()
@@ -289,7 +317,26 @@ class Parser:
     def expr(self, minimum=1):
         t = self.take()
         s = t.text
-        if s == "fn":
+        if s == "match":
+            self.take("(")
+            subject = self.expr()
+            self.take(")")
+            self.take("{")
+            arms = []
+            while not self.accept("}"):
+                pattern = self.take()
+                if pattern.text == "else":
+                    key = None
+                else:
+                    self.take("::")
+                    key = (pattern.text, self.name())
+                self.take("=>")
+                arms.append(Node("arm", pattern, key, (self.expr(),)))
+                if not self.accept(","):
+                    self.take("}")
+                    break
+            left = Node("match", t, children=(subject,*arms))
+        elif s == "fn":
             left = self.function(t, anonymous=True)
         elif s == "new":
             name = self.name()
@@ -337,8 +384,10 @@ class Parser:
         elif s == "π" or (s.isidentifier() and s not in RESERVED):
             if self.accept("::"):
                 method = self.name()
-                self.take("(")
-                left = Node("static", t, (s, method), self.sequence(")", self.expr))
+                if self.accept("("):
+                    left = Node("static", t, (s, method), self.sequence(")", self.expr))
+                else:
+                    left = Node("variant", t, (s, method))
             elif self.accept("("):
                 left = Node("call", t, s, self.sequence(")", self.expr))
             else:

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Журнал · Liza & Betty</title>
+<style>
+:root{--ink:#202c29;--muted:#606c66;--paper:#f8f7f2;--line:#d9ddd5;--green:#195746;--accent:#a54b29}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main,header,footer{max-width:1180px;margin:auto;padding:0 5vw}
+header,footer,.row,.bar,nav,.controls{display:flex;align-items:center;gap:14px}
+header,footer,.bar{justify-content:space-between}
+header{height:78px;border-bottom:1px solid var(--line)}
+.brand{font:bold 22px Georgia,serif;letter-spacing:-.8px}
+.mark{background:var(--green);color:white;font:italic 29px Georgia;display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;margin-right:10px}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{background:none;border:0;font-size:14px;font-weight:550;padding:9px 12px;border-radius:7px}
+button:hover{background:#e4e9e1}
+button:disabled{opacity:.55;cursor:wait}
+.primary{background:var(--green);color:white;padding:12px 19px}
+.primary:hover{background:#113d31}
+.ghost{border:1px solid #ccd2c9}
+small,.label,time,footer{font:12px/1.6 ui-monospace,monospace;color:var(--muted)}
+.label{letter-spacing:1.7px;text-transform:uppercase;font-size:11px}
+.hero{position:relative;isolation:isolate;padding:53px 0 46px;overflow:hidden}
+.hero svg{position:absolute;z-index:-1;right:0;top:0;width:38%;height:100%;color:var(--green)}
+h1,h2,p{margin:0}
+h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:400;line-height:1.07;letter-spacing:-.035em}
+h1{font-size:clamp(45px,5.2vw,72px);margin:13px 0 17px}
+h2{font-size:35px}
+p{color:var(--muted)}
+.hero p{max-width:58%;font-size:16px}
+.bar{border-top:1px solid var(--ink);padding:21px 0;flex-wrap:wrap}
+.controls{flex:1;gap:9px;flex-wrap:wrap}
+input,select,textarea{padding:11px 12px;border:1px solid #cfd4cb;background:#fffefa;border-radius:7px;min-width:0;font-size:14px}
+input[type=search]{width:min(270px,100%)}
+nav{gap:24px;border-bottom:1px solid var(--line);overflow:auto}
+nav button{border-radius:0;padding:12px 0;white-space:nowrap;border-bottom:2px solid transparent;color:var(--muted)}
+nav button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+nav span{font:12px monospace;background:#e6eae2;padding:3px 6px;border-radius:5px}
+#list{min-height:270px}
+.item{width:100%;display:grid;grid-template-columns:34px 1fr 15% 115px 90px;align-items:center;gap:14px;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:21px 5px;font-weight:400}
+.item:hover{background:#eeefe8}
+.item b{font:500 21px Georgia,serif;letter-spacing:-.02em}
+.item div,.item b,.item small,.item .project{min-width:0;overflow:hidden;display:block;white-space:nowrap;text-overflow:ellipsis}
+.item small{font:13px/1.7 system-ui;color:var(--muted);margin-top:4px}
+.item time{text-align:right}
+.symbol{font:25px Georgia;color:var(--accent)}
+.stage{padding:5px 10px;background:#ecece6;border-radius:20px;width:max-content;font-size:12px}
+.active{background:#f5e6cd;color:#87441b}
+.done{background:#dfeee4;color:#15563f}
+.empty{padding:52px 5%;text-align:center;border-bottom:1px solid var(--line)}
+.empty p{margin:14px auto 21px;max-width:470px}
+footer{padding-block:28px;flex-wrap:wrap}
+dialog{background:var(--paper);color:inherit;width:min(580px,95vw);padding:26px;border:1px solid var(--line);border-radius:15px}
+dialog::backdrop{background:#13262080}
+form,label{display:grid;gap:6px}form{gap:15px}
+label{font-size:13px;flex:1;min-width:0}textarea{resize:vertical;min-height:130px}
+.danger,[role=alert]{color:#a03120}
+[hidden]{display:none!important}
+#notice{margin:10px 0}
+@media(max-width:760px){
+header{height:64px}.brand{font-size:19px}.mark{width:32px;height:32px;font-size:24px}
+.hero{padding:32px 0}.hero svg{width:29%;top:-24px}.hero p{max-width:94%;font-size:14px}
+h1{font-size:clamp(34px,8vw,49px);max-width:70%}
+.controls{display:grid;grid-template-columns:1fr 1fr;flex-basis:100%}
+input[type=search],.bar .primary{width:100%;grid-column:1/3}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}nav button{text-align:left;padding:9px 0}.item{grid-template-columns:20px 1fr auto;gap:8px}
+.item .stage{grid-area:1/3}.item .project{grid-area:2/2;font-size:12px}.item time{grid-area:2/3}
+.item b{font-size:18px}dialog{padding:18px}form .row{gap:7px;flex-wrap:wrap}form .row label{flex-basis:125px}
+}
+</style>
+<header><div class="brand"><span class="mark">λ</span>Liza &amp; Betty</div><button id="export" class="ghost">Экспорт JSON ↓</button></header>
+<main>
+<section class="hero">
+<div class="label" id="today"></div>
+<h1>Журнал разработки</h1>
+<p id="summary">Проекты, задачи и эксперименты</p>
+<svg viewBox="0 0 370 235" aria-hidden="true" fill="none" stroke="currentColor">
+<path d="M20 120H354M195 12V225M54 198L329 38" stroke-dasharray="2 5" opacity=".45"/>
+<g id="orbits" stroke-width=".85" transform="translate(195 118) rotate(-24)"></g>
+<ellipse cx="195" cy="118" rx="171" ry="38" transform="rotate(-24 195 118)" stroke="#ac5833"/>
+<circle cx="309" cy="43" r="7" fill="#ac5833" stroke="none"/>
+<path d="M64 42v18m-9-9h18M318 165v14m-7-7h14"/>
+</svg>
+</section>
+<div class="bar">
+<div class="controls">
+<input id="q" type="search" placeholder="Поиск по записям" aria-label="Поиск по записям">
+<select id="projects" aria-label="Проект"><option value="">Все проекты</option></select>
+<select id="stages" aria-label="Состояние"><option value="">Все статусы</option><option value="open">В планах</option><option value="active">В работе</option><option value="done">Готово</option></select>
+</div>
+<button class="primary" id="add">＋ Новая запись</button>
+</div>
+<nav aria-label="Тип записи" id="tabs"></nav>
+<p role="alert" id="notice"></p>
+<section id="list" aria-live="polite"></section>
+<div class="row"><button id="previous">← Назад</button><span id="range"></span><button id="forward">Дальше →</button></div>
+</main>
+<footer><span>Liza 4.1.0 &nbsp; / &nbsp; Betty 2.1.0</span><button id="refresh">↻ Обновить данные</button></footer>
+<dialog id="editor" aria-labelledby="heading">
+<form id="form">
+<div class="row"><h2 id="heading" style="flex:1">Новая запись</h2><button type="button" id="close" aria-label="Закрыть">✕</button></div>
+<label>Заголовок<input name="title" required maxlength="120" autofocus></label>
+<label>Проект<input name="project" required list="choices" maxlength="48"></label>
+<datalist id="choices"></datalist>
+<div class="row">
+<label>Тип<select name="kind"><option value="task">Задача</option><option value="experiment">Эксперимент</option><option value="note">Заметка</option></select></label>
+<label>Статус<select name="stage"><option value="open">В планах</option><option value="active">В работе</option><option value="done">Готово</option></select></label>
+</div>
+<label>Описание и результаты<textarea name="note" maxlength="5000" rows="6"></textarea></label>
+<p id="error" role="alert"></p>
+<div class="row"><button id="del" type="button" class="danger">Удалить</button><button type="submit" class="primary" style="margin-left:auto">Сохранить</button></div>
+</form>
+</dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const el=(tag,text,css='')=>{const n=document.createElement(tag);n.textContent=text;n.className=css;return n};
+const kinds={'':'Все',task:'Задачи',experiment:'Эксперименты',note:'Заметки'};
+const stages={open:'В планах',active:'В работе',done:'Готово'};
+const icons={task:'□',experiment:'◇',note:'≡'};
+let entries=[],kind='',current=null,busy=false;
+const api='/api/entries',form=$('form'),editor=$('editor');
+for(let i=0;i<33;i++){
+ const oval=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+ oval.setAttribute('rx',100-i*1.95);oval.setAttribute('ry',86-i*.7);
+ oval.setAttribute('transform','rotate('+(i*3.7)+')');$('orbits').append(oval);
+}
+$('today').textContent=new Date().toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+async function request(path,method='GET',data){
+ const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(r.status===204)return null;
+ const result=await r.json();
+ if(!r.ok)throw Error((result.error||'Ошибка запроса')+(result.field?' · '+result.field:''));
+ return result;
+}
+let cursors=[null],next=null,seq=0;
+function render(result){
+ const counts=Object.fromEntries(result.totals.map(t=>[t.kind,t.n]));
+ counts['']=result.totals.reduce((n,t)=>n+t.n,0);
+ const count=counts[kind]||0,offset=(cursors.length-1)*20;
+ $('previous').disabled=cursors.length<2;$('forward').disabled=next===null;
+ $('range').textContent=(count?(offset+1)+'–'+(offset+entries.length):'0')+' из '+count;
+ $('summary').textContent='Проектов — '+result.projects.length+'   ·   Найдено — '+count;
+ $('tabs').replaceChildren();
+ for(const [key,label] of Object.entries(kinds)){
+  const b=el('button',label+' ');
+  b.append(el('span',counts[key]||0));
+  b.setAttribute('aria-pressed',key===kind);
+  b.onclick=()=>{kind=key;draw()};$('tabs').append(b);
+ }
+ const list=$('list');list.replaceChildren();
+ for(const e of entries){
+  const row=el('button','','item'),desc=el('div','');
+  desc.append(el('b',e.title),el('small',e.note||kinds[e.kind]));
+  const date=new Date(e.updated.replace(' ','T')+'Z');
+  const icon=el('span',icons[e.kind],'symbol');icon.title=kinds[e.kind];
+  row.append(icon,desc,el('span',e.project,'project'),el('span',stages[e.stage],'stage '+e.stage),
+   el('time',date.toLocaleDateString('ru',{day:'numeric',month:'short'})));
+  row.onclick=()=>edit(e);list.append(row);
+ }
+ if(!list.childElementCount){
+  const hasFilter=kind||$('projects').value||$('stages').value||$('q').value;
+  const empty=el('div','','empty'),start=el('button',hasFilter?'Сбросить фильтры':'Открыть пример','ghost');
+  start.onclick=()=>hasFilter?reset():edit(null,true);
+  empty.append(el('h2',hasFilter?'Ничего не найдено':'Первый эксперимент'),
+   el('p',hasFilter?'Измените запрос или выберите другой проект.':'Как Liza хранит состояние замыкания? Откройте заготовку, запишите предположение и проверьте его в терминале.'),start);
+  list.append(empty);
+ }
+}
+function reset(){kind='';for(const id of ['q','projects','stages'])$(id).value='';draw()}
+function draw(){cursors=[null];return refresh()}
+$('previous').onclick=()=>{if(cursors.length>1){cursors.pop();refresh()}};
+$('forward').onclick=()=>{if(next!==null){cursors.push(next);refresh()}};
+async function refresh(){
+ const ticket=++seq,last=$('projects').value;
+ $('previous').disabled=$('forward').disabled=true;
+ const params=new URLSearchParams({kind,project:last,stage:$('stages').value,q:$('q').value.trim()});
+ if(cursors.length>1)params.set('before',cursors[cursors.length-1]);
+ $('notice').textContent='';
+ try{
+  const result=await request(api+'/browse?'+params);
+  if(ticket!==seq)return;
+  if(!result.items.length&&cursors.length>1){cursors.pop();return refresh()}
+  entries=result.items;next=result.next;
+  const projects=result.projects.map(p=>p.project);
+  if(last&&!projects.includes(last))projects.push(last);
+  $('projects').replaceChildren(new Option('Все проекты',''));$('choices').replaceChildren();
+  for(const p of projects){$('projects').add(new Option(p,p));$('choices').append(new Option(p,p))}
+  $('projects').value=last;
+  render(result);
+ }catch(e){if(ticket===seq)$('notice').textContent='Не удалось обновить журнал. '+e.message}
+}
+function edit(entry=null,example=false){
+ current=entry;form.reset();$('error').textContent='';$('del').hidden=!entry;
+ $('heading').textContent=entry?'Изменить запись':'Новая запись';
+ const values=entry||{project:$('projects').value||'Liza',kind:kind||'task',stage:$('stages').value||'open'};
+ if(example)Object.assign(values,{kind:'experiment',title:'Проверить состояние замыкания',note:'Гипотеза: два счётчика независимы.\nКоманда: ./liza-cli run examples/functions.liza\nНаблюдение: '});
+ for(const key of ['project','kind','title','note','stage'])form.elements[key].value=values[key]||'';
+ editor.showModal();
+}
+async function save(remove){
+ if(busy)return;
+ const data=Object.fromEntries(new FormData(form));
+ if(current)data.revision=current.revision;
+ if(remove&&!confirm('Удалить запись «'+current.title+'»?'))return;
+ busy=true;$('error').textContent='';
+ try{
+  await request(api+(current?'/'+current.id:''),remove?'DELETE':current?'PATCH':'POST',remove?{revision:data.revision}:data);
+  editor.close();await refresh();
+ }catch(e){$('error').textContent=e.message}
+ finally{busy=false}
+}
+form.onsubmit=e=>{e.preventDefault();save(false)};
+$('del').onclick=()=>save(true);$('close').onclick=()=>{if(!busy)editor.close()};
+editor.oncancel=e=>{if(busy)e.preventDefault()};
+$('add').onclick=()=>edit();$('refresh').onclick=()=>refresh();
+for(const id of ['q','projects','stages'])$(id).oninput=draw;
+$('export').onclick=async()=>{
+ try{
+  const snapshot=await request(api),a=el('a','');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
+  a.download='journal-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ }catch(e){$('notice').textContent=e.message}
+};
+refresh();
+</script>
+</html>

@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
+from urllib.parse import quote
 from tempfile import TemporaryDirectory
 from threading import Thread
 
@@ -18,13 +19,15 @@ def request(address, method, path, body):
     client = HTTPConnection(*address, timeout=5)
     try:
         payload = None if body is None else encode(body).encode("utf-8")
-        client.request(method, path, payload, {"Content-Type": "application/json"})
+        client.request(method, quote(path, safe="/?&=;%:+,@!$()*~"), payload, {"Content-Type": "application/json"})
         with client.getresponse() as response:
             raw = response.read(1048577)
             if len(raw) > 1048576:
                 raise ValueError("Ответ теста больше 1 МиБ")
+            text = raw.decode("utf-8")
+            html = response.headers.get_content_type() == "text/html"
             return {"status": response.status,
-                    "body": decode(raw.decode("utf-8"), unique=True) if raw else None,
+                    "body": (text if html else decode(text, unique=True)) if raw else None,
                     "headers": {k.lower(): v for k, v in response.getheaders()}}
     except HTTPException as exc:
         raise ValueError(f"Ошибка HTTP: {exc}") from None

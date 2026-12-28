@@ -4,8 +4,9 @@ import math
 import operator as op
 
 from dataclasses import dataclass
-from .objects import Function, Instance, require, read_member, write_member, instantiate, visible
+from .objects import Variant, Function, Instance, require, read_member, write_member, instantiate, visible
 from .ai import generate
+from .views import view
 from .contracts import json_check
 from .bridge import invoke, checked
 from .frontend import Error
@@ -18,7 +19,7 @@ class Cell:
 
 
 def display(value):
-    if isinstance(value, (Function, Instance)):
+    if isinstance(value, (Variant, Function, Instance)):
         return repr(value)
     if isinstance(value, frozenset):
         return "{" + ", ".join(sorted(display(x) for x in value)) + "}"
@@ -49,6 +50,12 @@ def get_field(obj, key, fallback):
     if not isinstance(obj, dict) or not isinstance(key, str):
         raise TypeError("get ожидает объект и строковый ключ")
     return obj.get(key, fallback)
+
+
+def with_field(obj, key, value):
+    if not isinstance(obj, dict) or not isinstance(key, str):
+        raise TypeError("with_field ожидает объект и строковый ключ")
+    return {**obj, key: value}
 
 
 def trim(text):
@@ -103,9 +110,10 @@ FUNCTIONS = {
     "assert_json": (2, assert_json),
     "json_decode_strict": (1, lambda text: decode(text, unique=True)),
     "assert_eq": (2, assert_eq),
+    "view": (2, view),
     "response": (2, lambda status, body: {"status": status, "body": body}),
     "object": (0, dict), "json_encode": (1, encode), "json_decode": (1, decode),
-    "get": (3, get_field),
+    "get": (3, get_field), "with_field": (3, with_field),
     "is_string": (1, lambda x: isinstance(x, str)),
     "is_object": (1, lambda x: isinstance(x, dict)),
     "trim": (1, trim),
@@ -244,6 +252,9 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
                 del stack[height:]
                 stack.append(thrown)
                 ip = resume
+            elif code == "MATCH":
+                targets, fallback = arg
+                ip = targets.get(stack.pop().name, fallback)
             elif code == "JUMP":
                 ip = arg
             elif code == "IF_FALSE":

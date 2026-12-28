@@ -1,0 +1,21 @@
+# Учебная ВМ. Программа — список целых чисел и строк "+", "-", "*".
+fn evaluate(program: list): int {
+    let stack = [];
+    for token in program {
+        if is_int(token) {
+            stack = stack + [token];
+        } else {
+            if token ∉ ["+", "-", "*"] { throw "unknown"; }
+            let size = len(stack);
+            if size < 2 { throw "underflow"; }
+            let right = stack[size - 1];
+            let left = stack[size - 2];
+            stack = slice(stack,0,size - 2);
+            if token == "+" { stack = stack + [left + right]; }
+            if token == "-" { stack = stack + [left - right]; }
+            if token == "*" { stack = stack + [left * right]; }
+        }
+    }
+    if len(stack) != 1 { throw "result"; }
+    return stack[0];
+}

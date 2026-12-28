@@ -1,0 +1,34 @@
+name: Liza 4.1
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y php-cli
+          python3 -m unittest discover -s tests
+          node tests/editor_smoke.js
+          python3 Betty/test_history.py
+          (cd Betty/template && ../betty test)
+          (cd Journal && ../liza-cli pkg check && ./betty test)
+          python3 -m tools.check_pages
+          python3 -m tools.check_recovery
+          python3 -m tools.race_check --pairs 1000
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 libpq-dev python3-psycopg2
+          PATH=/usr/bin:$PATH LIZA_RACE_PAIRS=1000 bash tools/pg_test.sh

@@ -39,3 +39,11 @@ fn test_contract() {
     assert_json(bad.contract(schema).body.path,["labels",1]);
     assert_eq(new Input({"body":object()}).contract(schema).body.code,"required");
 }
+
+fn test_cursor_window() {
+    assert_json(PageWindow::parse(object()),{"limit":20,"before":null});
+    for bad in ["", "01", "0", "-1", "9223372036854775808", true] {
+        assert_json(PageWindow::parse({"before":bad}),null);
+    }
+    assert_json(PageWindow::finish([{"id":3},{"id":2}],1),{"items":[{"id":3}],"next":3});
+}

@@ -6,11 +6,30 @@ import sqlite3
 
 from .bridge import decode
 
-DATA_ARITIES = {"read_text": 1, "write_text": 2, "sql": 2}
+DATA_ARITIES = {"db_driver": 0, "read_text": 1, "write_text": 2, "sql": 2}
+
+
+class DatabaseBusy(RuntimeError):
+    """Конфликт ресурсов, при котором транзакция не зафиксирована."""
+
+
+def sqlite_failure(exc):
+    code = getattr(exc, "sqlite_errorcode", None)
+    if (code is not None and (code & 255) in (5, 6)) or (
+            code is None and str(exc) in ("database is locked", "database table is locked", "database is busy")):
+        return DatabaseBusy("SQLite занята, транзакция не сохранена")
+    return ValueError(f"SQLite: {exc}")
+
+
+def unsupported_json(value):
+    from .objects import Variant
+    if isinstance(value, Variant):
+        raise TypeError(f"JSON не поддерживает {value}. Преобразуйте вариант через match в строку или число")
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
 def encode(value):
-    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    return json.dumps(value, default=unsupported_json, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
 def authorize(action, first, second, database, trigger):
@@ -23,9 +42,20 @@ def authorize(action, first, second, database, trigger):
     return sqlite3.SQLITE_OK
 
 
+def database(db=None, directory=None, *, write=False):
+    from .postgres import POSTGRES, Postgres
+    return Postgres(directory) if db is POSTGRES else Data(db, directory, write=write)
+
+
 class Data:
-    def __init__(self, db=None, directory=None):
+    dialect = "SQLite"
+
+    def db_driver(self):
+        return self.dialect.lower()
+
+    def __init__(self, db=None, directory=None, *, write=False):
         self.db = db
+        self.write = write
         self.directory = directory
         self.statements = 0
         self.transaction = "нет"
@@ -40,14 +70,19 @@ class Data:
             try:
                 self.transaction = "ошибка завершения"
                 con.set_authorizer(None)
-                if exc_type:
+                if not con.in_transaction:
+                    self.transaction = "не начата"
+                elif exc_type:
                     con.rollback()
                     self.transaction = "откат"
                 else:
                     con.commit()
                     self.transaction = "фиксация"
             except sqlite3.Error as error:
-                raise ValueError(f"SQLite: {error}") from None
+                if con.in_transaction:
+                    con.rollback()
+                    self.transaction = "откат"
+                raise sqlite_failure(error) from None
             finally:
                 con.close()
 
@@ -60,8 +95,9 @@ class Data:
             if self.connection is None:
                 self.connection = sqlite3.connect(self.db, timeout=2)
                 self.connection.row_factory = sqlite3.Row
+                self.connection.create_function("liza_lower", 1, lambda s: s.lower() if isinstance(s, str) else None, deterministic=True)
                 self.connection.execute("PRAGMA foreign_keys=ON")
-                self.connection.execute("BEGIN")
+                self.connection.execute("BEGIN IMMEDIATE" if self.write else "BEGIN")
                 self.connection.set_authorizer(authorize)
             self.statements += 1
             cursor = self.connection.execute(statement, params)
@@ -69,7 +105,7 @@ class Data:
                 return [dict(row) for row in cursor]
             return {"changes": cursor.rowcount, "last_id": cursor.lastrowid}
         except sqlite3.Error as exc:
-            raise ValueError(f"SQLite: {exc}") from None
+            raise sqlite_failure(exc) from None
 
     def path(self, name):
         if self.directory is None:

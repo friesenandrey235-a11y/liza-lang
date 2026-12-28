@@ -41,3 +41,9 @@ fn test_unknown_field() {
     assert_eq(bad.status,422);
     assert_eq(request("GET","/tasks/1",null).body.status,"open");
 }
+
+fn test_welcome() {
+    let page = request("GET","/web/welcome?name=A%26B",null);
+    assert_eq(page.status,200);
+    assert_eq(page.body,"<!doctype html><meta charset=utf-8><h1>Здравствуй, A&amp;B!</h1>");
+}

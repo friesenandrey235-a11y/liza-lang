@@ -45,7 +45,7 @@ def load(file, source=None):
                         or child.suffix != ".liza" or not child.is_file()):
                     raise Error(node.pos, f"Недоступный модуль {target}")
                 visit(child, node.pos)
-            elif path != root and node.op not in ("fn", "class", "interface", "trait"):
+            elif path != root and node.op not in ("fn", "class", "interface", "trait", "enum"):
                 raise Error(node.pos, "В модуле допустимы функции, типы и импорты")
             else:
                 nodes.append(node)
