@@ -1,0 +1,5 @@
+let rule = {"note":"?string","revision?":"int"};
+print(json_check({"note":null},rule));
+print(json_check(object(),rule).code);
+let bad = {"note":"A","revision":true};
+print(json_check(bad,rule).code);

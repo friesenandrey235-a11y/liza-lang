@@ -1,0 +1,11 @@
+fn counter(n: int): callable {
+    return fn(): int {
+        n = n + 1;
+        return n;
+    };
+}
+let a = counter(0);
+let b = counter(10);
+print(a());
+print(a());
+print(b());

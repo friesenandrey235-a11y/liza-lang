@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "packages": {
+    "betty": {
+      "entry": "betty.liza",
+      "files": {
+        "betty.liza": "3355fdb91a667c141d7123e7591a943f0281a1b117f9c91deb7bc99d2dd5f0ef"
+      },
+      "path": "vendor/betty",
+      "version": "1.0.0"
+    }
+  }
+}

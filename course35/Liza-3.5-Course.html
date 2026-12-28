@@ -1,0 +1,543 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Программирование на Liza 3.5 · Практический курс</title>
+<style>
+*{box-sizing:border-box}html{--ink:#152f39;--green:#03695d;--mint:#e5f3eb;--paper:#fffef9;--rust:#944222;font:17px/1.58 "DejaVu Sans",sans-serif;color:var(--ink);background:#e9eeec}
+body{margin:0}a{color:var(--green);text-underline-offset:3px}main{max-width:850px;margin:26px auto;padding:0 15px}section{background:var(--paper);padding:clamp(18px,5vw,58px);margin-bottom:20px;border-radius:12px;scroll-margin:65px}
+h1,h2,h3{font-family:"DejaVu Serif",serif;line-height:1.16;margin:.75em 0 .5em;overflow-wrap:anywhere}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em}h2{font-size:1.85em;letter-spacing:-.03em}h3{font-size:1.14em}
+.k{border-top:2px solid var(--green);padding-top:10px;font-size:.76em;letter-spacing:.10em;font-weight:bold;color:var(--green)}
+.sign{font:italic 8em/1 serif;color:var(--green);margin:10% 0 5%}p{margin:.75em 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.6em 0;padding:1em;background:#183640;color:#f9fcf6;border-radius:7px;font: .86em/1.48 "DejaVu Sans Mono",monospace}
+code{font:.88em "DejaVu Sans Mono",monospace}pre em{color:#ffd197;font-style:normal}pre b{color:#8eead2}
+.out,.tip{padding:.75em 1em;background:var(--mint);color:#123e3a}.tip{border-left:3px solid var(--green);margin:1em 0}
+.tip strong,.caption{color:var(--green)}.caption{font-size:.81em;font-weight:bold;letter-spacing:.03em}summary,label,button{cursor:pointer}summary{font-weight:bold;color:var(--rust);padding:.7em 0}button{background:var(--mint);color:var(--green);border:1px solid #b8d8cd;padding:6px 11px;border-radius:6px;font-weight:600}details{margin-bottom:1em}nav{display:flex;align-items:center;justify-content:space-evenly;position:sticky;top:0;z-index:2;background:#183640;padding:13px 5px;font-size:.88em;color:white}nav a{color:white}
+.toc{display:grid;gap:6px}.toc a{text-decoration:none;border-bottom:1px solid #d5e4df;padding:4px 0}.toc a:hover{text-decoration:underline}.toc span{display:inline-block;width:2.4em;color:var(--rust)}.controls{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}.print{display:none}
+@page{size:A4;margin:17mm 17mm 18mm;@bottom-left{content:"LIZA   /   3.5       •       ПРАКТИКУМ";font:8pt sans-serif;color:#03695d}@bottom-right{content:counter(page);font:bold 9pt sans-serif;color:#03695d}}
+@page:first{@bottom-left{content:none}@bottom-right{content:none}}
+@media print{html,body,main,section{margin:0;padding:0;background:white;max-width:none}html{font:10.4pt/1.48 "DejaVu Sans";print-color-adjust:exact}section{break-before:page}section:first-child{break-before:auto}.screen,nav,details,button{display:none!important}.print{display:block}h1{font-size:33pt}h2{font-size:21pt}h3{font-size:13pt}pre{font-size:9pt;line-height:1.35;background:#f1f4f4;color:var(--ink);padding:3mm;border-radius:0;break-inside:avoid}pre b{color:var(--green)}pre em{color:var(--rust)}.out{background:var(--mint)}.sign{font-size:108pt;margin:28mm 0 14mm}.toc{gap:2.2mm}.toc a{padding:1mm 0}.sol{break-inside:avoid;margin:6mm 0 10mm}.long{font-size:9.8pt}.long pre{font-size:8.6pt;line-height:1.28}.tip{margin:3mm 0}}
+@media screen and (max-width:600px){html{font-size:15px}.sign{font-size:6em}h2{font-size:1.6em}pre{font-size:.81em}main{padding:0 7px}nav{font-size:12px}}
+</style>
+<nav><a href="#contents">Оглавление</a><a href="#start">Установка</a><a href="#quick">Шпаргалка</a><span id="progress">0 / 21</span></nav>
+<main>
+<section><div class=k>DEVELOPING LAB &nbsp; / &nbsp; ПРАКТИЧЕСКИЙ КУРС</div><div class=sign>λ</div><h1>Программирование<br>на Liza 3.5</h1><h3>От первой строки до API заметок на Betty 1.0</h3><p>21 занятие &nbsp; · &nbsp; 42 файла с кодом &nbsp; · &nbsp; решения и тесты</p>
+<div class=tip>В каждом занятии сначала предскажите результат. Затем запустите пример, измените его и объясните расхождение своими словами. Завершите работу собственной версией решения.</div><p><a href="#start">Подготовить рабочее место →</a></p></section>
+<section id=contents><div class=k>МАРШРУТ ОБУЧЕНИЯ</div><h2>Оглавление</h2><div class=toc><a href="#ch1"><span>01</span>Первая программа</a><a href="#ch2"><span>02</span>Имена и изменение значения</a><a href="#ch3"><span>03</span>Числа и приоритет</a><a href="#ch4"><span>04</span>Условия и границы</a><a href="#ch5"><span>05</span>Циклы и накопление</a><a href="#ch6"><span>06</span>Списки и выборка</a><a href="#ch7"><span>07</span>Объекты и отсутствие поля</a><a href="#ch8"><span>08</span>Функции и типы</a><a href="#ch9"><span>09</span>Рекурсия и стек</a><a href="#ch10"><span>10</span>Замыкания</a><a href="#ch11"><span>11</span>Преобразования списков</a><a href="#ch12"><span>12</span>Ошибки и восстановление</a><a href="#ch13"><span>13</span>Класс и состояние</a><a href="#ch14"><span>14</span>Интерфейсы и зависимости</a><a href="#ch15"><span>15</span>JSON и контракт данных</a><a href="#ch16"><span>16</span>Автоматические проверки</a><a href="#ch17"><span>17</span>SQLite и параметры</a><a href="#ch18"><span>18</span>Первый HTTP-маршрут</a><a href="#ch19"><span>19</span>Betty и проверка формы</a><a href="#ch20"><span>20</span>Модель и миграция</a><a href="#ch21"><span>21</span>Проект · API заметок</a></div><p><a href="#quick">Краткий справочник</a> · <a href="#start">Перед первым занятием</a></p><p class=print><a href="#ans1">Решения упражнений</a></p></section>
+<section id=start><div class=k>ПОДГОТОВКА &nbsp; / &nbsp; LINUX</div><h2>С чего начать</h2>
+<p>Распакуйте общий архив Liza 3.5. Откройте в VS Code папку, где лежат liza-cli, course35, Journal и Betty. Нужен Python версии 3.10 или новее с модулем sqlite3. Все команды книги выполняются из корня этого комплекта.</p>
+<pre>python3 -c "import sqlite3, sys; print(sys.version)"
+./liza-cli --version
+./liza-cli check course35/src/01.liza
+./liza-cli run course35/src/01.liza</pre>
+<p>Версия должна быть 3.5.0. Если при распаковке пропало право запуска, используйте вместо ./liza-cli команду python3 -m liza. Для Windows команды с python3 обычно заменяют на python. На Windows этот комплект отдельно не проверялся.</p>
+<h3>Редактор и первая попытка</h3><p>Откройте палитру команд Ctrl+Shift+P, выберите Extensions: Install from VSIX… и файл dist/liza-language-3.5.0.vsix. Создайте файл practice.liza. Перепечатайте пример из первого занятия и сохраните. В терминале выполните следующую команду.</p>
+<pre>./liza-cli run practice.liza --explain</pre>
+<p>Обычный вывод программы и объяснения идут в разные потоки. В одном терминале их порядок может отличаться. В режиме run показаны первые 40 событий и счётчики инструкций, без значений переменных. Запуск выполняет программу со всеми разрешёнными ей действиями.</p>
+<h3>Как работать с заданиями</h3>
+<p>Примеры лежат в course35/src, решения имеют суффикс -answer. Для глав 18–21 ответ представляет собой отдельный файл теста. Напишите свою версию рядом, сохранив оригиналы. Для глав 19–21 нужны папка vendor и файлы liza.json и liza.lock рядом с программой.</p>
+<p>В HTML отметки хранятся в браузере, если доступно локальное хранилище. Книга не выполняет код внутри страницы. В PDF решения находятся в конце. Для запуска берите файлы из архива, чтобы сохранить отступы и символы.</p></section><section id=ch1 class=""><div class=k>ЗАНЯТИЕ &nbsp; 01 &nbsp; / &nbsp; 21</div><h2>Первая программа</h2><p>Сначала научимся видеть разницу между текстом и выражением. Интерпретатор читает инструкции сверху вниз. Кавычки сохраняют написанное буквально. Вне кавычек знак + означает операцию.</p>
+    <div class=controls><span class=caption>course35/src/01.liza</span><button class=copy>Копировать код</button></div><pre><em># Моя первая программа</em>
+print(<em>&quot;2 + 3&quot;</em>);
+print(2 + 3);</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/01.liza</div><pre class=out>2 + 3
+5</pre><p>Символ # начинает комментарий до конца строки. print — имя функции. Скобки ограничивают её аргумент. Вызов заканчивается точкой с запятой. В первой строке вывода три символа выражения разделены пробелами. Во второй вы видите одно вычисленное число.</p>
+    <h3>Задание 01</h3><p>Напечатайте слово Liza, затем число минут в трёх занятиях по 25 минут. Получите число вычислением.</p><div class=tip>Временно удалите закрывающую скобку в копии программы. Выполните check и найдите место, где разбор стал невозможен. Верните скобку до запуска.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre>print(<em>&quot;Liza&quot;</em>);
+print(3 * 25);</pre><div class=caption>./liza-cli run course35/src/01-answer.liza</div><pre class=out>Liza
+75</pre></details>
+    <a class=print href="#ans1">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok1> Разобрался</label><a href="#ch2">Дальше →</a></div></section><section id=ch2 class=""><div class=k>ЗАНЯТИЕ &nbsp; 02 &nbsp; / &nbsp; 21</div><h2>Имена и изменение значения</h2><p>Переменная связывает имя со значением. В Liza есть два удобных способа объявить имя. Выберите тот, который легче читать в вашем коде.</p>
+    <div class=controls><span class=caption>course35/src/02.liza</span><button class=copy>Копировать код</button></div><pre>λname := <em>&quot;Андрей&quot;</em>;
+<b>let</b> minutes = 20;
+minutes = minutes + 5;
+print(<em>&quot;Привет, &quot;</em> + λname);
+print(minutes);</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/02.liza</div><pre class=out>Привет, Андрей
+25</pre><p>λ входит в имя переменной λname. Знак := создаёт переменную, как и конструкция let с начальным значением. Обычный знак = меняет уже объявленную переменную. Сначала вычисляется правая часть. Значение 20 участвует в сложении, после чего в minutes записывается 25.</p>
+    <h3>Задание 02</h3><p>Объявите λtotal со значением 90, заведите через let переменную spent со значением 35. Вычтите потраченное время и напечатайте остаток.</p><div class=tip>λname и name — два разных имени. В расширении VS Code шаблон lam вставляет объявление с λ. В терминале можно начать с let name и дальше обращаться к name.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre>λtotal := 90;
+<b>let</b> spent = 35;
+λtotal = λtotal - spent;
+print(λtotal);</pre><div class=caption>./liza-cli run course35/src/02-answer.liza</div><pre class=out>55</pre></details>
+    <a class=print href="#ans2">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok2> Разобрался</label><a href="#ch3">Дальше →</a></div></section><section id=ch3 class=""><div class=k>ЗАНЯТИЕ &nbsp; 03 &nbsp; / &nbsp; 21</div><h2>Числа и приоритет</h2><p>Разложим 137 минут на часы и остаток. Для положительных целых div даёт целую часть частного, а % даёт остаток. Эти операции пригодятся при работе с длительностями и страницами результатов.</p>
+    <div class=controls><span class=caption>course35/src/03.liza</span><button class=copy>Копировать код</button></div><pre><b>let</b> t = 137;
+<b>let</b> hours = div(t, 60);
+<b>let</b> rest = t % 60;
+print(hours);
+print(rest);
+assert_eq(hours * 60 + rest, t);</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/03.liza</div><pre class=out>2
+17</pre><p>Умножение выполняется до сложения. Последняя инструкция проверяет обратную сборку исходного числа. Успешный assert_eq ничего не печатает. Если результат расходится с ожиданием, исполнение прерывается с сообщением.</p>
+    <h3>Задание 03</h3><p>Разложите 86 задач на полные группы по 12 и остаток. Проверьте исходное число через assert_eq.</p><div class=tip>Прогоните тот же пример для нуля и числа, кратного 12. Предскажите остаток в обоих случаях.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>let</b> n = 86;
+<b>let</b> groups = div(n,12);
+<b>let</b> tail = n % 12;
+assert_eq(groups * 12 + tail,n);
+print(groups);
+print(tail);</pre><div class=caption>./liza-cli run course35/src/03-answer.liza</div><pre class=out>7
+2</pre></details>
+    <a class=print href="#ans3">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok3> Разобрался</label><a href="#ch4">Дальше →</a></div></section><section id=ch4 class=""><div class=k>ЗАНЯТИЕ &nbsp; 04 &nbsp; / &nbsp; 21</div><h2>Условия и границы</h2><p>Ветвление позволяет выбрать действие по данным. Следующий код решает, можно ли сохранить заголовок. Условие зависит от длины после удаления пробелов по краям.</p>
+    <div class=controls><span class=caption>course35/src/04.liza</span><button class=copy>Копировать код</button></div><pre>λtitle := <em>&quot;  API  &quot;</em>;
+λsize := len(trim(λtitle));
+<b>if</b> λsize &gt; 0 &amp;&amp; λsize &lt;= 8 {
+    print(<em>&quot;Сохранить&quot;</em>);
+} <b>else</b> {
+    print(<em>&quot;Исправить&quot;</em>);
+}</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/04.liza</div><pre class=out>Сохранить</pre><p>trim возвращает новую строку, len считает её длину. Оператор &amp;&amp; требует истинности обеих частей и пропускает вторую, если первая ложна. Условия с границей стоит проверять точно на ней и по соседству.</p>
+    <h3>Задание 04</h3><p>Разрешите число от 1 до 100 включительно. Напечатайте true для 100 и false для 101.</p><div class=tip>Попробуйте замену &lt;= на &lt;. Для какого входного значения изменится результат? Сравните ход обеих ветвей с run --explain.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>let</b> n = 100;
+print(n &gt;= 1 &amp;&amp; n &lt;= 100);
+n = 101;
+print(n &gt;= 1 &amp;&amp; n &lt;= 100);</pre><div class=caption>./liza-cli run course35/src/04-answer.liza</div><pre class=out>true
+false</pre></details>
+    <a class=print href="#ans4">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok4> Разобрался</label><a href="#ch5">Дальше →</a></div></section><section id=ch5 class=""><div class=k>ЗАНЯТИЕ &nbsp; 05 &nbsp; / &nbsp; 21</div><h2>Циклы и накопление</h2><p>Посчитаем суммарное время трёх занятий. Для повторения по списку подходит for. Для повторения до изменения условия можно использовать while.</p>
+    <div class=controls><span class=caption>course35/src/05.liza</span><button class=copy>Копировать код</button></div><pre><b>let</b> total = 0;
+<b>for</b> t <b>in</b> [15,20,25] {
+    total = total + t;
+}
+print(total);
+<b>while</b> total &gt; 0 {
+    total = total - 15;
+}
+print(total);</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/05.liza</div><pre class=out>60
+0</pre><p>Накопитель создаётся до цикла. После первой итерации там 15, после второй 35, после третьей 60. Цикл while делает четыре вычитания. Если забыть изменение total, условие останется истинным.</p>
+    <h3>Задание 05</h3><p>Сложите квадраты чисел от 1 до 5, используя range. Конечная граница в последовательность не входит.</p><div class=tip>Запишите промежуточные суммы на бумаге. Для экспериментов с циклами используйте параметр --limit 10000 у run. Он ограничивает инструкции ВМ, а не время внешней операции.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>let</b> total = 0;
+<b>for</b> i <b>in</b> range(1,6) {
+    total = total + i * i;
+}
+print(total);</pre><div class=caption>./liza-cli run course35/src/05-answer.liza</div><pre class=out>55</pre></details>
+    <a class=print href="#ans5">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok5> Разобрался</label><a href="#ch6">Дальше →</a></div></section><section id=ch6 class=""><div class=k>ЗАНЯТИЕ &nbsp; 06 &nbsp; / &nbsp; 21</div><h2>Списки и выборка</h2><p>Список хранит значения в определённом порядке. Нумерация начинается с нуля. Для показа первых двух задач удобно получить срез.</p>
+    <div class=controls><span class=caption>course35/src/06.liza</span><button class=copy>Копировать код</button></div><pre>λtasks := [<em>&quot;SQL&quot;</em>,<em>&quot;HTTP&quot;</em>,<em>&quot;JSON&quot;</em>];
+print(λtasks[0]);
+print(λtasks[-1]);
+print(slice(λtasks,0,2));
+print(len(λtasks));</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/06.liza</div><pre class=out>SQL
+JSON
+[SQL, HTTP]
+3</pre><p>Индекс -1 обозначает последний элемент. Функция slice начинает с позиции 0 и останавливается перед позицией 2. Сам список не меняется. Для пустого списка обращение к первому элементу ошибочно, а срез остаётся пустым.</p>
+    <h3>Задание 06</h3><p>Получите вторую пару элементов из [10,20,30,40,50]. Присоедините число 99 через сложение списков. Проверьте, что исходная длина сохранилась.</p><div class=tip>При многократном сложении списков создаются новые списки. Для большой таблицы выбирайте нужные строки непосредственно в SQL.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>let</b> xs = [10,20,30,40,50];
+<b>let</b> page = slice(xs,2,4) + [99];
+assert_eq(len(xs),5);
+print(page);</pre><div class=caption>./liza-cli run course35/src/06-answer.liza</div><pre class=out>[30, 40, 99]</pre></details>
+    <a class=print href="#ans6">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok6> Разобрался</label><a href="#ch7">Дальше →</a></div></section><section id=ch7 class=""><div class=k>ЗАНЯТИЕ &nbsp; 07 &nbsp; / &nbsp; 21</div><h2>Объекты и отсутствие поля</h2><p>Словарь с именованными полями удобен для одной задачи. Необязательное чтение и подстановка значения по умолчанию позволяют работать с частично заполненными записями.</p>
+    <div class=controls><span class=caption>course35/src/07.liza</span><button class=copy>Копировать код</button></div><pre>λitem := {<em>&quot;title&quot;</em>:<em>&quot;SQL&quot;</em>,<em>&quot;done&quot;</em>:<b>false</b>};
+print(λitem.title);
+print(λitem?.note ?? <em>&quot;Нет заметки&quot;</em>);
+print(λitem?.done ?? <b>true</b>);
+λnext := {...λitem,<em>&quot;done&quot;</em>:<b>true</b>};
+print(λnext.done);</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/07.liza</div><pre class=out>SQL
+Нет заметки
+false
+true</pre><p>Оператор ?. даёт null при отсутствии поля. Подстановка ?? срабатывает для null и сохраняет false. Запись с тремя точками копирует поля в новый объект. Следующее явно заданное поле заменяет значение в копии.</p>
+    <h3>Задание 07</h3><p>Проверьте, чем отличаются отсутствующий ключ и ключ со значением null. Используйте keys и знак принадлежности ∈.</p><div class=tip>В частичном обновлении отсутствие поля может означать «оставить как есть», а null — «очистить». Эти решения должен явно принять автор API.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>let</b> a = object();
+<b>let</b> b = {<em>&quot;note&quot;</em>:<b>null</b>};
+print(<em>&quot;note&quot;</em> ∈ keys(a));
+print(<em>&quot;note&quot;</em> ∈ keys(b));
+print(json_equal(a,b));</pre><div class=caption>./liza-cli run course35/src/07-answer.liza</div><pre class=out>false
+true
+false</pre></details>
+    <a class=print href="#ans7">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok7> Разобрался</label><a href="#ch8">Дальше →</a></div></section><section id=ch8 class=""><div class=k>ЗАНЯТИЕ &nbsp; 08 &nbsp; / &nbsp; 21</div><h2>Функции и типы</h2><p>Вынесем проверку размера страницы в функцию. Имя перед скобками позволяет вызывать правило повторно. Аннотация после имени аргумента указывает ожидаемый тип.</p>
+    <div class=controls><span class=caption>course35/src/08.liza</span><button class=copy>Копировать код</button></div><pre><b>fn</b> validSize(n: int): bool {
+    <b>return</b> n &gt;= 1 &amp;&amp; n &lt;= 100;
+}
+print(validSize(1));
+print(validSize(101));</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/08.liza</div><pre class=out>true
+false</pre><p>Тип int обозначает целое число. После закрывающей скобки bool обозначает логический результат. return завершает вызов. При вызове с литералом true компилятор уже знает, что аргумент не подходит. Значение переменной иногда проверяется только при исполнении.</p>
+    <h3>Задание 08</h3><p>Напишите функцию label, принимающую строку или null. Верните «Без имени» при null, в остальных случаях уберите пробелы.</p><div class=tip>Вопросительный знак перед типом разрешает null. Аргумент всё равно требуется. Для проверки ошибки временно вызовите label(7) и выполните check.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> label(name: ?string): string {
+    <b>return</b> trim(name ?? <em>&quot;Без имени&quot;</em>);
+}
+print(label(<b>null</b>));
+print(label(<em>&quot;  Liza &quot;</em>));</pre><div class=caption>./liza-cli run course35/src/08-answer.liza</div><pre class=out>Без имени
+Liza</pre></details>
+    <a class=print href="#ans8">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok8> Разобрался</label><a href="#ch9">Дальше →</a></div></section><section id=ch9 class=""><div class=k>ЗАНЯТИЕ &nbsp; 09 &nbsp; / &nbsp; 21</div><h2>Рекурсия и стек</h2><p>Рекурсивная функция вызывает саму себя для меньшей задачи. Вычислим сумму целых от единицы до n. Нам нужны условие остановки и шаг, приближающий к нему.</p>
+    <div class=controls><span class=caption>course35/src/09.liza</span><button class=copy>Копировать код</button></div><pre><b>fn</b> total(n: int): int {
+    <b>if</b> n &lt;= 0 { <b>return</b> 0; }
+    <b>return</b> n + total(n - 1);
+}
+print(total(4));</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/09.liza</div><pre class=out>10</pre><p>Вызов total(4) ждёт результата total(3). Цепочка доходит до total(0), который сразу даёт 0. Затем ожидающие вызовы по очереди возвращают 1, 3, 6 и 10. Каждый незавершённый вызов занимает место в стеке.</p>
+    <h3>Задание 09</h3><p>Для неотрицательных n вычислите произведение от 1 до n. Проверьте крайний случай n = 0 и вычислите значение для 5.</p><div class=tip>Сравните форму процесса с циклом из главы 5. Для большого n цикл позволяет избежать длинной цепочки незавершённых вызовов.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> product(n: int): int {
+    <b>if</b> n &lt;= 1 { <b>return</b> 1; }
+    <b>return</b> n * product(n - 1);
+}
+assert_eq(product(0),1);
+print(product(5));</pre><div class=caption>./liza-cli run course35/src/09-answer.liza</div><pre class=out>120</pre></details>
+    <a class=print href="#ans9">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok9> Разобрался</label><a href="#ch10">Дальше →</a></div></section><section id=ch10 class=""><div class=k>ЗАНЯТИЕ &nbsp; 10 &nbsp; / &nbsp; 21</div><h2>Замыкания</h2><p>Функцию можно вернуть из другой функции. Внутренняя функция продолжает видеть локальное имя внешнего вызова. Так можно получить независимые счётчики.</p>
+    <div class=controls><span class=caption>course35/src/10.liza</span><button class=copy>Копировать код</button></div><pre><b>fn</b> counter(n: int): callable {
+    <b>return</b> <b>fn</b>(): int {
+        n = n + 1;
+        <b>return</b> n;
+    };
+}
+<b>let</b> a = counter(0);
+<b>let</b> b = counter(10);
+print(a());
+print(a());
+print(b());</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/10.liza</div><pre class=out>1
+2
+11</pre><p>Каждый вызов counter создаёт свою ячейку n. Переменные a и b содержат вызываемые функции. Два вызова a работают с одной и той же ячейкой. Счётчик b сохраняет независимое состояние. Это пример модели окружений, знакомой по SICP.</p>
+    <h3>Задание 10</h3><p>Напишите фабрику функций умножения. Создайте функцию triple и примените её к 7.</p><div class=tip>Скопируйте ссылку на a через let c = a и сравните c() с новым counter(0). Копирование ссылки не создаёт отдельную ячейку.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> multiplier(k: int): callable {
+    <b>return</b> <b>fn</b>(x) =&gt; x * k;
+}
+<b>let</b> triple = multiplier(3);
+print(triple(7));</pre><div class=caption>./liza-cli run course35/src/10-answer.liza</div><pre class=out>21</pre></details>
+    <a class=print href="#ans10">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok10> Разобрался</label><a href="#ch11">Дальше →</a></div></section><section id=ch11 class=""><div class=k>ЗАНЯТИЕ &nbsp; 11 &nbsp; / &nbsp; 21</div><h2>Преобразования списков</h2><p>Стандартный модуль functional связывает функции и коллекции. Посчитаем суммарное время завершённых занятий. Нулём обозначим пропущенное занятие.</p>
+    <div class=controls><span class=caption>course35/src/11.liza</span><button class=copy>Копировать код</button></div><pre><b>import</b> <em>&quot;std/functional&quot;</em>;
+<b>let</b> xs = [10,0,15];
+<b>let</b> done = filter(xs,<b>fn</b>(x) =&gt; x &gt; 0);
+<b>let</b> seconds = map(done,<b>fn</b>(x) =&gt; x * 60);
+print(reduce(seconds,0,<b>fn</b>(a,b) =&gt; a + b));</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/11.liza</div><pre class=out>1500</pre><p>filter оставляет значения 10 и 15. map превращает их в 600 и 900. reduce начинает с нуля и по очереди прибавляет эти числа. Попробуйте напечатать промежуточные списки отдельно.</p>
+    <h3>Задание 11</h3><p>Для [3,7,12] найдите первое число больше 5, проверьте, все ли числа положительны и есть ли отрицательное. При отсутствии подходящего числа верните 0.</p><div class=tip>Новые функции прекращают обход, когда ответ известен. На пустом списке every даёт true, some даёт false, а find_first возвращает запасное значение.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>import</b> <em>&quot;std/functional&quot;</em>;
+<b>let</b> xs = [3,7,12];
+print(find_first(xs,<b>fn</b>(x) =&gt; x &gt; 5,0));
+print(every(xs,<b>fn</b>(x) =&gt; x &gt; 0));
+print(some(xs,<b>fn</b>(x) =&gt; x &lt; 0));</pre><div class=caption>./liza-cli run course35/src/11-answer.liza</div><pre class=out>7
+true
+false</pre></details>
+    <a class=print href="#ans11">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok11> Разобрался</label><a href="#ch12">Дальше →</a></div></section><section id=ch12 class=""><div class=k>ЗАНЯТИЕ &nbsp; 12 &nbsp; / &nbsp; 21</div><h2>Ошибки и восстановление</h2><p>Представим, что форма отправила пустое название. Вынесем правило в функцию и договоримся передавать вызывающему коду имя неверного поля.</p>
+    <div class=controls><span class=caption>course35/src/12.liza</span><button class=copy>Копировать код</button></div><pre><b>fn</b> title(s: string): string {
+    <b>if</b> len(trim(s)) == 0 {
+        <b>throw</b> {<em>&quot;field&quot;</em>:<em>&quot;title&quot;</em>};
+    }
+    <b>return</b> trim(s);
+}
+<b>try</b> { print(title(<em>&quot;  &quot;</em>)); }
+<b>catch</b> (problem) { print(problem.field); }</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/12.liza</div><pre class=out>title</pre><p>throw прерывает обычный ход функции. Ближайший подходящий catch получает переданное значение. Поэтому внешний print в блоке try не успевает напечатать строку. Здесь рассматриваются явные исключения Liza. Ошибки компилятора нужно исправлять до запуска.</p>
+    <h3>Задание 12</h3><p>Напишите проверку положительного номера страницы. Для нуля выбросьте строку «Неверная страница» и обработайте её. Для 2 верните само число.</p><div class=tip>При обработке нескольких видов ошибок проверяйте форму пойманного объекта. Неизвестное исключение можно передать выше через throw e.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> page(n: int): int {
+    <b>if</b> n &lt; 1 { <b>throw</b> <em>&quot;Неверная страница&quot;</em>; }
+    <b>return</b> n;
+}
+<b>try</b> { print(page(0)); }
+<b>catch</b> (e) { print(e); }
+print(page(2));</pre><div class=caption>./liza-cli run course35/src/12-answer.liza</div><pre class=out>Неверная страница
+2</pre></details>
+    <a class=print href="#ans12">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok12> Разобрался</label><a href="#ch13">Дальше →</a></div></section><section id=ch13 class=""><div class=k>ЗАНЯТИЕ &nbsp; 13 &nbsp; / &nbsp; 21</div><h2>Класс и состояние</h2><p>Счётчик можно выразить как объект. Конструктор получает начальное значение, метод управляет изменениями, а закрытое поле ограничивает прямой доступ извне.</p>
+    <div class=controls><span class=caption>course35/src/13.liza</span><button class=copy>Копировать код</button></div><pre><b>class</b> Counter {
+    <b>private</b> λn: int;
+    <b>fn</b> __construct(n: int) { λthis.λn = n; }
+    <b>fn</b> next(): int {
+        λthis.λn = λthis.λn + 1;
+        <b>return</b> λthis.λn;
+    }
+}
+<b>let</b> c = <b>new</b> Counter(4);
+print(c.next());
+print(c.next());</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/13.liza</div><pre class=out>5
+6</pre><p>new создаёт экземпляр. __construct заполняет поле. λthis указывает на экземпляр, для которого сейчас вызывается метод. Выражение c.next() связывает метод с конкретным объектом. Состояние сохраняется между вызовами.</p>
+    <h3>Задание 13</h3><p>Реализуйте объект Timer с начальным числом минут. Метод seconds должен вернуть время в секундах, сохранив исходные минуты.</p><div class=tip>Сравните счётчик и замыкание из главы 10. Когда у объекта появляется несколько действий над одним состоянием, дайте каждому действию отдельное имя.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>class</b> Timer {
+    <b>private</b> λm: int;
+    <b>fn</b> __construct(n: int) { λthis.λm = n; }
+    <b>fn</b> seconds(): int { <b>return</b> λthis.λm * 60; }
+}
+<b>let</b> t = <b>new</b> Timer(5);
+print(t.seconds());</pre><div class=caption>./liza-cli run course35/src/13-answer.liza</div><pre class=out>300</pre></details>
+    <a class=print href="#ans13">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok13> Разобрался</label><a href="#ch14">Дальше →</a></div></section><section id=ch14 class=""><div class=k>ЗАНЯТИЕ &nbsp; 14 &nbsp; / &nbsp; 21</div><h2>Интерфейсы и зависимости</h2><p>Пусть алгоритму нужен только способ получить подпись. Интерфейс описывает необходимый метод и позволяет менять реализацию без переписывания алгоритма.</p>
+    <div class=controls><span class=caption>course35/src/14.liza</span><button class=copy>Копировать код</button></div><pre><b>interface</b> Label {
+    <b>fn</b> text(): string;
+}
+<b>class</b> Local <b>implements</b> Label {
+    <b>fn</b> text(): string { <b>return</b> <em>&quot;SQLite&quot;</em>; }
+}
+<b>fn</b> show(x: Label) { print(x.text()); }
+show(<b>new</b> Local());</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/14.liza</div><pre class=out>SQLite</pre><p>Интерфейс задаёт договор о методе. implements связывает класс с этим договором. Параметр x принимает любой объект, реализующий Label. В Betty похожее разделение позволяет контроллеру работать с хранилищем через интерфейс Tasks.</p>
+    <h3>Задание 14</h3><p>Создайте класс, реализующий интерфейс Price с методом amount, который возвращает целое число. Проверьте удвоенную стоимость через функцию.</p><div class=tip>Временно переименуйте amount только в классе и запустите check. Восстановите метод и добавьте вторую реализацию с другой ценой.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>interface</b> Price { <b>fn</b> amount(): int; }
+<b>class</b> Book <b>implements</b> Price {
+    <b>fn</b> amount(): int { <b>return</b> 25; }
+}
+<b>fn</b> pair(p: Price): int { <b>return</b> 2 * p.amount(); }
+print(pair(<b>new</b> Book()));</pre><div class=caption>./liza-cli run course35/src/14-answer.liza</div><pre class=out>50</pre></details>
+    <a class=print href="#ans14">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok14> Разобрался</label><a href="#ch15">Дальше →</a></div></section><section id=ch15 class=""><div class=k>ЗАНЯТИЕ &nbsp; 15 &nbsp; / &nbsp; 21</div><h2>JSON и контракт данных</h2><p>На границе приложения нужно проверить и структуру объекта, и типы. В Liza 3.5 json_check возвращает null для подходящего значения или объект с описанием первого расхождения.</p>
+    <div class=controls><span class=caption>course35/src/15.liza</span><button class=copy>Копировать код</button></div><pre><b>let</b> rule = {<em>&quot;title&quot;</em>:<em>&quot;string&quot;</em>,<em>&quot;tags?&quot;</em>:[<em>&quot;string&quot;</em>]};
+<b>let</b> a = {<em>&quot;title&quot;</em>:<em>&quot;SQL&quot;</em>};
+print(json_check(a,rule));
+<b>let</b> b = {<em>&quot;title&quot;</em>:<em>&quot;SQL&quot;</em>,<em>&quot;tags&quot;</em>:[<em>&quot;db&quot;</em>,7]};
+<b>let</b> issue = json_check(b,rule);
+print(issue.code);
+print(json_encode(issue.path));</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/15.liza</div><pre class=out>null
+type
+[&quot;tags&quot;,1]</pre><p>Знак ? в конце имени ключа разрешает пропустить поле. Список с одним правилом описывает все элементы. Вторая метка имеет индекс 1. Неизвестный ключ даёт unknown_field, пропущенный обязательный ключ даёт required. Для закрытого объекта перечислите все допустимые ключи.</p>
+    <h3>Задание 15</h3><p>Потребуйте ключ note, но разрешите null как его значение. Добавьте необязательное целое поле revision и проверьте, что true не считается числом.</p><div class=tip>Правила string, int, number, bool, object, list и null задают тип. Для повторяющихся полей во входном тексте применяйте json_decode_strict. Неверное правило в самой схеме вызывает ошибку программы.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>let</b> rule = {<em>&quot;note&quot;</em>:<em>&quot;?string&quot;</em>,<em>&quot;revision?&quot;</em>:<em>&quot;int&quot;</em>};
+print(json_check({<em>&quot;note&quot;</em>:<b>null</b>},rule));
+print(json_check(object(),rule).code);
+<b>let</b> bad = {<em>&quot;note&quot;</em>:<em>&quot;A&quot;</em>,<em>&quot;revision&quot;</em>:<b>true</b>};
+print(json_check(bad,rule).code);</pre><div class=caption>./liza-cli run course35/src/15-answer.liza</div><pre class=out>null
+required
+type</pre></details>
+    <a class=print href="#ans15">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok15> Разобрался</label><a href="#ch16">Дальше →</a></div></section><section id=ch16 class=""><div class=k>ЗАНЯТИЕ &nbsp; 16 &nbsp; / &nbsp; 21</div><h2>Автоматические проверки</h2><p>Проверка особенно полезна на границах. Сначала задайте ожидаемое поведение, затем запускайте одну и ту же проверку после каждого изменения. Тестовый файл содержит объявления функций без команд на верхнем уровне.</p>
+    <div class=controls><span class=caption>course35/src/16.liza</span><button class=copy>Копировать код</button></div><pre><b>fn</b> valid(n: int): bool { <b>return</b> n &gt;= 1 &amp;&amp; n &lt;= 100; }
+<b>fn</b> test_size() {
+    assert_eq(valid(0),<b>false</b>);
+    assert_eq(valid(1),<b>true</b>);
+    assert_eq(valid(100),<b>true</b>);
+    assert_eq(valid(101),<b>false</b>);
+}</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli test course35/src/16.liza</div><pre class=out>OK test_size
+Пройдено 1 из 1</pre><p>Команда test находит имена с префиксом test_. При несоответствии assert_eq прерывает тест. Для документов JSON выбирайте assert_json, который отличает логические значения от чисел и сообщает путь ошибки.</p>
+    <h3>Задание 16</h3><p>Напишите тест с двумя проверками. Сравните равные объекты с разным порядком полей и убедитесь, что false отличается от 0 по правилам JSON.</p><div class=tip>Измените ожидаемое число внутри объекта и разберите сообщение. Различайте падение проверки и ошибку синтаксиса, которая возникает раньше запуска.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> test_values() {
+    assert_json({<em>&quot;x&quot;</em>:1,<em>&quot;y&quot;</em>:2},{<em>&quot;y&quot;</em>:2,<em>&quot;x&quot;</em>:1});
+    assert_eq(json_equal(<b>false</b>,0),<b>false</b>);
+}</pre><div class=caption>./liza-cli test course35/src/16-answer.liza</div><pre class=out>OK test_values
+Пройдено 1 из 1</pre></details>
+    <a class=print href="#ans16">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok16> Разобрался</label><a href="#ch17">Дальше →</a></div></section><section id=ch17 class=""><div class=k>ЗАНЯТИЕ &nbsp; 17 &nbsp; / &nbsp; 21</div><h2>SQLite и параметры</h2><p>Сохраним тему занятия в таблице. Для этого занятия используйте новую базу. В комплекте примеры запускаются с отдельными временными файлами. При повторном запуске с тем же файлом строки будут накапливаться.</p>
+    <div class=controls><span class=caption>course35/src/17.liza</span><button class=copy>Копировать код</button></div><pre>sql(<em>&quot;CREATE TABLE IF NOT EXISTS study(title TEXT)&quot;</em>,[]);
+<b>let</b> title = <em>&quot;Liza&#x27;s API&quot;</em>;
+sql(<em>&quot;INSERT INTO study(title) VALUES (?)&quot;</em>,[title]);
+<b>let</b> rows = sql(<em>&quot;SELECT title FROM study ORDER BY rowid&quot;</em>,[]);
+print(rows[0].title);</pre>
+    <div class=caption>Ожидаемый вывод · ./liza-cli run course35/src/17.liza --db study-17.sqlite3</div><pre class=out>Liza&#x27;s API</pre><p>SQL с вопросительным знаком описывает место параметра. Переданный отдельно список содержит значения для этих мест. Апостроф в названии остаётся обычной частью данных. SELECT возвращает список строк. Число 0 выбирает первую строку.</p>
+    <h3>Задание 17</h3><p>Создайте таблицу minutes с целым полем n. Вставьте 10 и 25, получите их сумму через SQL с именем столбца total.</p><div class=tip>Всегда задавайте порядок, если от него зависит результат. Параметры SQL предназначены для значений. Имена таблиц и столбцов задавайте в коде из известного списка.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre>sql(<em>&quot;CREATE TABLE IF NOT EXISTS minutes(n INTEGER)&quot;</em>,[]);
+<b>for</b> n <b>in</b> [10,25] {
+    sql(<em>&quot;INSERT INTO minutes(n) VALUES (?)&quot;</em>,[n]);
+}
+<b>let</b> rows = sql(<em>&quot;SELECT SUM(n) AS total FROM minutes&quot;</em>,[]);
+print(rows[0].total);</pre><div class=caption>./liza-cli run course35/src/17-answer.liza --db study-17-answer.sqlite3</div><pre class=out>35</pre></details>
+    <a class=print href="#ans17">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok17> Разобрался</label><a href="#ch18">Дальше →</a></div></section><section id=ch18 class="long"><div class=k>ЗАНЯТИЕ &nbsp; 18 &nbsp; / &nbsp; 21</div><h2>Первый HTTP-маршрут</h2><p>Клиент обращается по адресу и указывает метод. В таблице маршрутов Liza выбирает обработчик. Здесь имя берётся из адреса. В учебнике сервер запускается автоматически на локальном порту через отдельный тестовый файл.</p>
+    <div class=controls><span class=caption>course35/src/18.liza</span><button class=copy>Копировать код</button></div><pre><b>route</b> GET <em>&quot;/hello/{name}&quot;</em> =&gt; hello;
+<b>fn</b> hello(r: object): object {
+    <b>return</b> response(200,{<em>&quot;name&quot;</em>:r.params.name});
+}</pre>
+    <div class=caption>Проверка вместе с решением · ./liza-cli test course35/src/18-answer.liza --app course35/src/18.liza --explain</div><pre class=out>OK test_hello
+Пройдено 1 из 1</pre><p>Фигурные скобки обозначают параметр пути. r.params.name содержит строку из адреса. response связывает код 200 и тело. Тест ниже обращается к серверу через HTTP и проверяет уже разобранный объект JSON.</p>
+    <h3>Задание 18</h3><p>Напишите тест test_hello для запроса GET /hello/Liza. Проверьте код 200, объект с именем и ответ 404 для /missing.</p><div class=tip>Чтобы проверить маршрут вручную, запустите serve для файла примера и откройте http://127.0.0.1:8080/hello/Liza. Остановите процесс через Ctrl+C.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> test_hello() {
+    <b>let</b> r = request(<em>&quot;GET&quot;</em>,<em>&quot;/hello/Liza&quot;</em>,<b>null</b>);
+    assert_eq(r.status,200);
+    assert_json(r.body,{<em>&quot;name&quot;</em>:<em>&quot;Liza&quot;</em>});
+    assert_eq(request(<em>&quot;GET&quot;</em>,<em>&quot;/missing&quot;</em>,<b>null</b>).status,404);
+}</pre><div class=caption>./liza-cli test course35/src/18-answer.liza --app course35/src/18.liza --explain</div><pre class=out>OK test_hello
+Пройдено 1 из 1</pre></details>
+    <a class=print href="#ans18">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok18> Разобрался</label><a href="#ch19">Дальше →</a></div></section><section id=ch19 class="long"><div class=k>ЗАНЯТИЕ &nbsp; 19 &nbsp; / &nbsp; 21</div><h2>Betty и проверка формы</h2><p>В этом занятии файл импортирует локальный пакет Betty из комплекта. Напишем обработчик создания записи. Начнём с проверки структуры тела. В следующей главе добавим сохранение.</p>
+    <div class=controls><span class=caption>course35/src/19.liza</span><button class=copy>Копировать код</button></div><pre><b>import</b> <em>&quot;pkg/betty&quot;</em>;
+<b>route</b> POST <em>&quot;/notes&quot;</em> =&gt; store;
+<b>fn</b> store(r: object): object {
+    <b>let</b> error = <b>new</b> Input(r).contract({<em>&quot;title&quot;</em>:<em>&quot;string&quot;</em>});
+    <b>if</b> error != <b>null</b> { <b>return</b> error; }
+    <b>let</b> title = trim(r.body.title);
+    <b>if</b> len(title) == 0 { <b>return</b> response(422,<em>&quot;Empty&quot;</em>); }
+    <b>return</b> response(200,{<em>&quot;title&quot;</em>:title});
+}</pre>
+    <div class=caption>Проверка вместе с решением · ./liza-cli test course35/src/19-answer.liza --app course35/src/19.liza --explain</div><pre class=out>OK test_form
+Пройдено 1 из 1</pre><p>Input.contract превращает ошибку json_check в ответ 422. После успешной проверки title уже строка, но она может состоять из пробелов. Поэтому смысл значения проверяется отдельно. Пока endpoint возвращает обработанные данные без сохранения.</p>
+    <h3>Задание 19</h3><p>Проверьте три случая. Уберите пробелы из названия, отклоните пустую строку и обнаружьте неизвестное поле statuz.</p><div class=tip>Запустите тест с --explain. Здесь транзакция не открывается. Ошибка структуры возвращается раньше обращения к базе.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> test_form() {
+    <b>let</b> r = request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot; SQL &quot;</em>});
+    assert_eq(r.body.title,<em>&quot;SQL&quot;</em>);
+    assert_eq(request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot; &quot;</em>}).status,422);
+    <b>let</b> bad = request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot;A&quot;</em>,<em>&quot;statuz&quot;</em>:1});
+    assert_eq(bad.body.code,<em>&quot;unknown_field&quot;</em>);
+}</pre><div class=caption>./liza-cli test course35/src/19-answer.liza --app course35/src/19.liza --explain</div><pre class=out>OK test_form
+Пройдено 1 из 1</pre></details>
+    <a class=print href="#ans19">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok19> Разобрался</label><a href="#ch20">Дальше →</a></div></section><section id=ch20 class="long"><div class=k>ЗАНЯТИЕ &nbsp; 20 &nbsp; / &nbsp; 21</div><h2>Модель и миграция</h2><p>Схему базы задаём один раз и присваиваем ей имя. Модель связывает объект Liza со строкой таблицы. Используем временную базу HTTP-теста, чтобы не менять данные Journal.</p>
+    <div class=controls><span class=caption>course35/src/20.liza</span><button class=copy>Копировать код</button></div><pre><b>import</b> <em>&quot;pkg/betty&quot;</em>;
+<b>class</b> Note <b>extends</b> Model {
+    <b>fn</b> table(): string { <b>return</b> <em>&quot;notes&quot;</em>; }
+    <b>fn</b> fields(): list { <b>return</b> [<em>&quot;title&quot;</em>]; }
+}
+<b>fn</b> createNotes() {
+    sql(<em>&quot;CREATE TABLE notes(id INTEGER PRIMARY KEY,title TEXT)&quot;</em>,[]);
+}
+Schema::apply(<em>&quot;001_notes&quot;</em>,createNotes);
+Schema::apply(<em>&quot;001_notes&quot;</em>,createNotes);
+<b>route</b> GET <em>&quot;/history&quot;</em> =&gt; history;
+<b>fn</b> history(r) { <b>return</b> response(200,Schema::history()); }
+<b>route</b> POST <em>&quot;/notes&quot;</em> =&gt; save;
+<b>fn</b> save(r) {
+    <b>let</b> bad = <b>new</b> Input(r).contract({<em>&quot;title&quot;</em>:<em>&quot;string&quot;</em>});
+    <b>if</b> bad != <b>null</b> { <b>return</b> bad; }
+    <b>return</b> response(201,<b>new</b> Note(r.body).insert());
+}</pre>
+    <div class=caption>Проверка вместе с решением · ./liza-cli test course35/src/20-answer.liza --app course35/src/20.liza --explain</div><pre class=out>OK test_save
+Пройдено 1 из 1</pre><p>Оба вызова apply используют одно имя. SQL выполняется только при первом вызове. Метод insert берёт разрешённые поля и возвращает сохранённую запись с id. Изменение тела уже применённой миграции не обновит базу. Новому шагу нужно новое имя.</p>
+    <h3>Задание 20</h3><p>Проверьте, что история содержит один шаг, а при создании первой заметки сервер возвращает 201 и id, равный 1.</p><div class=tip>Маршрут истории нужен только для занятия. Не открывайте служебные сведения внешнему клиенту. Следующий пример снова использует отдельную базу.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> test_save() {
+    <b>let</b> history = request(<em>&quot;GET&quot;</em>,<em>&quot;/history&quot;</em>,<b>null</b>);
+    assert_eq(len(history.body),1);
+    <b>let</b> r = request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot;API&quot;</em>});
+    assert_eq(r.status,201);
+    assert_json(r.body,{<em>&quot;title&quot;</em>:<em>&quot;API&quot;</em>,<em>&quot;id&quot;</em>:1});
+}</pre><div class=caption>./liza-cli test course35/src/20-answer.liza --app course35/src/20.liza --explain</div><pre class=out>OK test_save
+Пройдено 1 из 1</pre></details>
+    <a class=print href="#ans20">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok20> Разобрался</label><a href="#ch21">Дальше →</a></div></section><section id=ch21 class="long"><div class=k>ЗАНЯТИЕ &nbsp; 21 &nbsp; / &nbsp; 21</div><h2>Проект · API заметок</h2><p>Соберём минимальный сервис. Клиент создаёт заметки и получает по две последние записи. Новые id больше прежних. В ответе next хранится граница для продолжения.</p>
+    <div class=controls><span class=caption>course35/src/21.liza</span><button class=copy>Копировать код</button></div><pre><b>import</b> <em>&quot;pkg/betty&quot;</em>;
+<b>class</b> Note <b>extends</b> Model {
+    <b>fn</b> table(): string { <b>return</b> <em>&quot;notes&quot;</em>; }
+    <b>fn</b> fields(): list { <b>return</b> [<em>&quot;title&quot;</em>]; }
+}
+<b>fn</b> init() {
+    sql(<em>&quot;CREATE TABLE notes(id INTEGER PRIMARY KEY,title TEXT)&quot;</em>,[]);
+}
+Schema::apply(<em>&quot;001_notes&quot;</em>,init);
+<b>route</b> POST <em>&quot;/notes&quot;</em> =&gt; save;
+<b>route</b> GET <em>&quot;/notes&quot;</em> =&gt; page;
+<b>fn</b> save(r) {
+    <b>let</b> error = <b>new</b> Input(r).contract({<em>&quot;title&quot;</em>:<em>&quot;string&quot;</em>});
+    <b>if</b> error != <b>null</b> { <b>return</b> error; }
+    <b>let</b> t = trim(r.body.title);
+    <b>if</b> len(t) == 0 { <b>return</b> response(422,<em>&quot;Empty&quot;</em>); }
+    <b>return</b> response(201,<b>new</b> Note({<em>&quot;title&quot;</em>:t}).insert());
+}
+<b>fn</b> page(r) {
+    <b>return</b> response(200,<b>new</b> Note(object()).page(2,<b>null</b>,object()));
+}</pre>
+    <div class=caption>Проверка вместе с решением · ./liza-cli test course35/src/21-answer.liza --app course35/src/21.liza --explain</div><pre class=out>OK test_notes
+Пройдено 1 из 1</pre><p>Три аргумента page задают размер от 1 до 100, верхнюю исключённую границу id и фильтры по полям модели. Для первой страницы граница равна null. Когда продолжения нет, next тоже null.</p>
+    <h3>Задание 21</h3><p>Создайте A, B, C. Проверьте первую страницу, включая порядок заголовков и курсор. Убедитесь, что пустая заметка не сохраняется.</p><div class=tip>Самостоятельное расширение проекта — принять before из запроса, проверить его и вернуть следующую страницу. Рабочий разбор параметра есть в JournalController::page.</div>
+    <details><summary>Посмотреть решение и результат</summary><pre><b>fn</b> test_notes() {
+    <b>for</b> t <b>in</b> [<em>&quot;A&quot;</em>,<em>&quot;B&quot;</em>,<em>&quot;C&quot;</em>] {
+        assert_eq(request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:t}).status,201);
+    }
+    assert_eq(request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot; &quot;</em>}).status,422);
+    <b>let</b> page = request(<em>&quot;GET&quot;</em>,<em>&quot;/notes&quot;</em>,<b>null</b>).body;
+    assert_eq(len(page.items),2);
+    assert_eq(page.items[0].title,<em>&quot;C&quot;</em>);
+    assert_eq(page.items[1].title,<em>&quot;B&quot;</em>);
+    assert_eq(page.next,2);
+}</pre><div class=caption>./liza-cli test course35/src/21-answer.liza --app course35/src/21.liza --explain</div><pre class=out>OK test_notes
+Пройдено 1 из 1</pre></details>
+    <a class=print href="#ans21">К решению →</a><div class="controls screen"><label><input type=checkbox id=ok21> Разобрался</label><a href="#quick">Дальше →</a></div></section><section id=quick><div class=k>СПРАВОЧНИК &nbsp; / &nbsp; LIZA И BETTY</div><h2>Как искать ошибку</h2>
+<h3>1. Программа не запускается</h3><p>Прочитайте имя файла, номер строки и позицию. Проверьте скобки, точки с запятой, видимость переменной и число аргументов. В команде check приложение разбирается и компилируется без исполнения.</p>
+<pre>./liza-cli check course35/src/09.liza
+./liza-cli run course35/src/09.liza --explain</pre>
+<h3>2. Программа выдаёт неожиданное значение</h3><p>Упростите входные данные до одного примера. Проверьте граничный случай. Для структуры JSON различайте отсутствие ключа, null, false и 0. Для значений API используйте json_equal и assert_json. Обычное сравнение == допускает равенство false и 0.</p>
+<h3>3. Сервер отвечает ошибкой</h3><p>404 означает, что ресурс не найден, 405 — метод не поддерживается для пути, 409 в Journal указывает на конфликт ревизии, 422 — на проблему с данными. При 500 посмотрите сообщение локального сервера. Код 201 означает создание, 204 — успех без тела.</p>
+<pre>./liza-cli routes Journal/main.liza
+(cd Journal &amp;&amp; ./betty test --explain)</pre>
+<p>При 422 проверьте, изменилась ли запись после запроса. Для этого отправьте GET и сравните с сохранённой копией. Фиксация транзакции возможна и после одного чтения. Откат SQLite не отменяет действий во внешних системах.</p>
+<h3>4. Как продолжить</h3><p>Сделайте копию проекта из главы 21. Добавьте поле проекта, фильтр и второй тест для пустой страницы. Перед изменением схемы создайте новую учебную базу. Сравните свою пагинацию с Journal. Для реальных клиентских данных требуются отдельные решения по доступу, восстановлению и эксплуатации.</p><a href="#contents">К оглавлению ↑</a></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans1><h3>01 · Первая программа</h3><pre>print(<em>&quot;Liza&quot;</em>);
+print(3 * 25);</pre><div class=caption>./liza-cli run course35/src/01-answer.liza</div><pre class=out>Liza
+75</pre><a href="#ch1">К заданию 01 ↑</a></div><div class=sol id=ans2><h3>02 · Имена и изменение значения</h3><pre>λtotal := 90;
+<b>let</b> spent = 35;
+λtotal = λtotal - spent;
+print(λtotal);</pre><div class=caption>./liza-cli run course35/src/02-answer.liza</div><pre class=out>55</pre><a href="#ch2">К заданию 02 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans3><h3>03 · Числа и приоритет</h3><pre><b>let</b> n = 86;
+<b>let</b> groups = div(n,12);
+<b>let</b> tail = n % 12;
+assert_eq(groups * 12 + tail,n);
+print(groups);
+print(tail);</pre><div class=caption>./liza-cli run course35/src/03-answer.liza</div><pre class=out>7
+2</pre><a href="#ch3">К заданию 03 ↑</a></div><div class=sol id=ans4><h3>04 · Условия и границы</h3><pre><b>let</b> n = 100;
+print(n &gt;= 1 &amp;&amp; n &lt;= 100);
+n = 101;
+print(n &gt;= 1 &amp;&amp; n &lt;= 100);</pre><div class=caption>./liza-cli run course35/src/04-answer.liza</div><pre class=out>true
+false</pre><a href="#ch4">К заданию 04 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans5><h3>05 · Циклы и накопление</h3><pre><b>let</b> total = 0;
+<b>for</b> i <b>in</b> range(1,6) {
+    total = total + i * i;
+}
+print(total);</pre><div class=caption>./liza-cli run course35/src/05-answer.liza</div><pre class=out>55</pre><a href="#ch5">К заданию 05 ↑</a></div><div class=sol id=ans6><h3>06 · Списки и выборка</h3><pre><b>let</b> xs = [10,20,30,40,50];
+<b>let</b> page = slice(xs,2,4) + [99];
+assert_eq(len(xs),5);
+print(page);</pre><div class=caption>./liza-cli run course35/src/06-answer.liza</div><pre class=out>[30, 40, 99]</pre><a href="#ch6">К заданию 06 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans7><h3>07 · Объекты и отсутствие поля</h3><pre><b>let</b> a = object();
+<b>let</b> b = {<em>&quot;note&quot;</em>:<b>null</b>};
+print(<em>&quot;note&quot;</em> ∈ keys(a));
+print(<em>&quot;note&quot;</em> ∈ keys(b));
+print(json_equal(a,b));</pre><div class=caption>./liza-cli run course35/src/07-answer.liza</div><pre class=out>false
+true
+false</pre><a href="#ch7">К заданию 07 ↑</a></div><div class=sol id=ans8><h3>08 · Функции и типы</h3><pre><b>fn</b> label(name: ?string): string {
+    <b>return</b> trim(name ?? <em>&quot;Без имени&quot;</em>);
+}
+print(label(<b>null</b>));
+print(label(<em>&quot;  Liza &quot;</em>));</pre><div class=caption>./liza-cli run course35/src/08-answer.liza</div><pre class=out>Без имени
+Liza</pre><a href="#ch8">К заданию 08 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans9><h3>09 · Рекурсия и стек</h3><pre><b>fn</b> product(n: int): int {
+    <b>if</b> n &lt;= 1 { <b>return</b> 1; }
+    <b>return</b> n * product(n - 1);
+}
+assert_eq(product(0),1);
+print(product(5));</pre><div class=caption>./liza-cli run course35/src/09-answer.liza</div><pre class=out>120</pre><a href="#ch9">К заданию 09 ↑</a></div><div class=sol id=ans10><h3>10 · Замыкания</h3><pre><b>fn</b> multiplier(k: int): callable {
+    <b>return</b> <b>fn</b>(x) =&gt; x * k;
+}
+<b>let</b> triple = multiplier(3);
+print(triple(7));</pre><div class=caption>./liza-cli run course35/src/10-answer.liza</div><pre class=out>21</pre><a href="#ch10">К заданию 10 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans11><h3>11 · Преобразования списков</h3><pre><b>import</b> <em>&quot;std/functional&quot;</em>;
+<b>let</b> xs = [3,7,12];
+print(find_first(xs,<b>fn</b>(x) =&gt; x &gt; 5,0));
+print(every(xs,<b>fn</b>(x) =&gt; x &gt; 0));
+print(some(xs,<b>fn</b>(x) =&gt; x &lt; 0));</pre><div class=caption>./liza-cli run course35/src/11-answer.liza</div><pre class=out>7
+true
+false</pre><a href="#ch11">К заданию 11 ↑</a></div><div class=sol id=ans12><h3>12 · Ошибки и восстановление</h3><pre><b>fn</b> page(n: int): int {
+    <b>if</b> n &lt; 1 { <b>throw</b> <em>&quot;Неверная страница&quot;</em>; }
+    <b>return</b> n;
+}
+<b>try</b> { print(page(0)); }
+<b>catch</b> (e) { print(e); }
+print(page(2));</pre><div class=caption>./liza-cli run course35/src/12-answer.liza</div><pre class=out>Неверная страница
+2</pre><a href="#ch12">К заданию 12 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans13><h3>13 · Класс и состояние</h3><pre><b>class</b> Timer {
+    <b>private</b> λm: int;
+    <b>fn</b> __construct(n: int) { λthis.λm = n; }
+    <b>fn</b> seconds(): int { <b>return</b> λthis.λm * 60; }
+}
+<b>let</b> t = <b>new</b> Timer(5);
+print(t.seconds());</pre><div class=caption>./liza-cli run course35/src/13-answer.liza</div><pre class=out>300</pre><a href="#ch13">К заданию 13 ↑</a></div><div class=sol id=ans14><h3>14 · Интерфейсы и зависимости</h3><pre><b>interface</b> Price { <b>fn</b> amount(): int; }
+<b>class</b> Book <b>implements</b> Price {
+    <b>fn</b> amount(): int { <b>return</b> 25; }
+}
+<b>fn</b> pair(p: Price): int { <b>return</b> 2 * p.amount(); }
+print(pair(<b>new</b> Book()));</pre><div class=caption>./liza-cli run course35/src/14-answer.liza</div><pre class=out>50</pre><a href="#ch14">К заданию 14 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans15><h3>15 · JSON и контракт данных</h3><pre><b>let</b> rule = {<em>&quot;note&quot;</em>:<em>&quot;?string&quot;</em>,<em>&quot;revision?&quot;</em>:<em>&quot;int&quot;</em>};
+print(json_check({<em>&quot;note&quot;</em>:<b>null</b>},rule));
+print(json_check(object(),rule).code);
+<b>let</b> bad = {<em>&quot;note&quot;</em>:<em>&quot;A&quot;</em>,<em>&quot;revision&quot;</em>:<b>true</b>};
+print(json_check(bad,rule).code);</pre><div class=caption>./liza-cli run course35/src/15-answer.liza</div><pre class=out>null
+required
+type</pre><a href="#ch15">К заданию 15 ↑</a></div><div class=sol id=ans16><h3>16 · Автоматические проверки</h3><pre><b>fn</b> test_values() {
+    assert_json({<em>&quot;x&quot;</em>:1,<em>&quot;y&quot;</em>:2},{<em>&quot;y&quot;</em>:2,<em>&quot;x&quot;</em>:1});
+    assert_eq(json_equal(<b>false</b>,0),<b>false</b>);
+}</pre><div class=caption>./liza-cli test course35/src/16-answer.liza</div><pre class=out>OK test_values
+Пройдено 1 из 1</pre><a href="#ch16">К заданию 16 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans17><h3>17 · SQLite и параметры</h3><pre>sql(<em>&quot;CREATE TABLE IF NOT EXISTS minutes(n INTEGER)&quot;</em>,[]);
+<b>for</b> n <b>in</b> [10,25] {
+    sql(<em>&quot;INSERT INTO minutes(n) VALUES (?)&quot;</em>,[n]);
+}
+<b>let</b> rows = sql(<em>&quot;SELECT SUM(n) AS total FROM minutes&quot;</em>,[]);
+print(rows[0].total);</pre><div class=caption>./liza-cli run course35/src/17-answer.liza --db study-17-answer.sqlite3</div><pre class=out>35</pre><a href="#ch17">К заданию 17 ↑</a></div><div class=sol id=ans18><h3>18 · Первый HTTP-маршрут</h3><pre><b>fn</b> test_hello() {
+    <b>let</b> r = request(<em>&quot;GET&quot;</em>,<em>&quot;/hello/Liza&quot;</em>,<b>null</b>);
+    assert_eq(r.status,200);
+    assert_json(r.body,{<em>&quot;name&quot;</em>:<em>&quot;Liza&quot;</em>});
+    assert_eq(request(<em>&quot;GET&quot;</em>,<em>&quot;/missing&quot;</em>,<b>null</b>).status,404);
+}</pre><div class=caption>./liza-cli test course35/src/18-answer.liza --app course35/src/18.liza --explain</div><pre class=out>OK test_hello
+Пройдено 1 из 1</pre><a href="#ch18">К заданию 18 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans19><h3>19 · Betty и проверка формы</h3><pre><b>fn</b> test_form() {
+    <b>let</b> r = request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot; SQL &quot;</em>});
+    assert_eq(r.body.title,<em>&quot;SQL&quot;</em>);
+    assert_eq(request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot; &quot;</em>}).status,422);
+    <b>let</b> bad = request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot;A&quot;</em>,<em>&quot;statuz&quot;</em>:1});
+    assert_eq(bad.body.code,<em>&quot;unknown_field&quot;</em>);
+}</pre><div class=caption>./liza-cli test course35/src/19-answer.liza --app course35/src/19.liza --explain</div><pre class=out>OK test_form
+Пройдено 1 из 1</pre><a href="#ch19">К заданию 19 ↑</a></div><div class=sol id=ans20><h3>20 · Модель и миграция</h3><pre><b>fn</b> test_save() {
+    <b>let</b> history = request(<em>&quot;GET&quot;</em>,<em>&quot;/history&quot;</em>,<b>null</b>);
+    assert_eq(len(history.body),1);
+    <b>let</b> r = request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot;API&quot;</em>});
+    assert_eq(r.status,201);
+    assert_json(r.body,{<em>&quot;title&quot;</em>:<em>&quot;API&quot;</em>,<em>&quot;id&quot;</em>:1});
+}</pre><div class=caption>./liza-cli test course35/src/20-answer.liza --app course35/src/20.liza --explain</div><pre class=out>OK test_save
+Пройдено 1 из 1</pre><a href="#ch20">К заданию 20 ↑</a></div></section><section class=print><div class=k>РЕШЕНИЯ &nbsp; / &nbsp; СВЕРЬТЕ СВОЙ РЕЗУЛЬТАТ</div><div class=sol id=ans21><h3>21 · Проект · API заметок</h3><pre><b>fn</b> test_notes() {
+    <b>for</b> t <b>in</b> [<em>&quot;A&quot;</em>,<em>&quot;B&quot;</em>,<em>&quot;C&quot;</em>] {
+        assert_eq(request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:t}).status,201);
+    }
+    assert_eq(request(<em>&quot;POST&quot;</em>,<em>&quot;/notes&quot;</em>,{<em>&quot;title&quot;</em>:<em>&quot; &quot;</em>}).status,422);
+    <b>let</b> page = request(<em>&quot;GET&quot;</em>,<em>&quot;/notes&quot;</em>,<b>null</b>).body;
+    assert_eq(len(page.items),2);
+    assert_eq(page.items[0].title,<em>&quot;C&quot;</em>);
+    assert_eq(page.items[1].title,<em>&quot;B&quot;</em>);
+    assert_eq(page.next,2);
+}</pre><div class=caption>./liza-cli test course35/src/21-answer.liza --app course35/src/21.liza --explain</div><pre class=out>OK test_notes
+Пройдено 1 из 1</pre><a href="#ch21">К заданию 21 ↑</a></div></section></main><script>
+const checks=[...document.querySelectorAll("input")];
+function count(){document.getElementById("progress").textContent=checks.filter(c=>c.checked).length+" / "+checks.length}
+for(const c of checks){const key="liza35."+c.id;try{c.checked=localStorage.getItem(key)==="1"}catch{}c.onchange=()=>{count();try{localStorage.setItem(key,c.checked?"1":"0")}catch{}}}count();
+for (const b of document.querySelectorAll(".copy")) b.onclick=async()=>{const p=b.parentElement.nextElementSibling;try{await navigator.clipboard.writeText(p.textContent);b.textContent="Скопировано"}catch{const r=document.createRange();r.selectNodeContents(p);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent="Нажмите Ctrl+C"}};
+</script></html>

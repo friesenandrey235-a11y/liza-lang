@@ -1,0 +1,6 @@
+interface Price { fn amount(): int; }
+class Book implements Price {
+    fn amount(): int { return 25; }
+}
+fn pair(p: Price): int { return 2 * p.amount(); }
+print(pair(new Book()));

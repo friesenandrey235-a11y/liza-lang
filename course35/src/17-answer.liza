@@ -1,0 +1,6 @@
+sql("CREATE TABLE IF NOT EXISTS minutes(n INTEGER)",[]);
+for n in [10,25] {
+    sql("INSERT INTO minutes(n) VALUES (?)",[n]);
+}
+let rows = sql("SELECT SUM(n) AS total FROM minutes",[]);
+print(rows[0].total);

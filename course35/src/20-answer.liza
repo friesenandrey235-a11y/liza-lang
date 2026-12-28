@@ -1,0 +1,7 @@
+fn test_save() {
+    let history = request("GET","/history",null);
+    assert_eq(len(history.body),1);
+    let r = request("POST","/notes",{"title":"API"});
+    assert_eq(r.status,201);
+    assert_json(r.body,{"title":"API","id":1});
+}

@@ -6,7 +6,7 @@ from .frontend import Error
 from .vm import execute
 
 
-def run_tests(program, limit=None, app=None):
+def run_tests(program, limit=None, app=None, explain=False):
     if len(program["<main>"]) != 2:
         raise ValueError("Тестовый файл должен содержать только объявления и импорты")
     names = [n for n in program.signatures if n.startswith("test_")]
@@ -19,7 +19,7 @@ def run_tests(program, limit=None, app=None):
             failures += 1
             continue
         try:
-            with (test_client(app, limit) if app is not None else nullcontext()) as client:
+            with (test_client(app, limit, explain) if app is not None else nullcontext()) as client:
                 execute(program, entry=name, limit=limit or 100000, client=client)
         except Error as exc:
             pos = exc.pos

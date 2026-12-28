@@ -1,0 +1,4 @@
+let xs = [10,20,30,40,50];
+let page = slice(xs,2,4) + [99];
+assert_eq(len(xs),5);
+print(page);

@@ -6,12 +6,13 @@ import operator as op
 from dataclasses import dataclass
 from .objects import Function, Instance, require, read_member, write_member, instantiate, visible
 from .ai import generate
+from .contracts import json_check
 from .bridge import invoke, checked
 from .frontend import Error
 from .data import Data, DATA_ARITIES, encode, decode
 
 
-@dataclass
+@dataclass(slots=True)
 class Cell:
     value: object
 
@@ -62,23 +63,31 @@ def assert_eq(actual, expected):
     return True
 
 
-def assert_json(actual, expected):
+def json_equal(actual, expected, *, diagnostic=False):
     """Сравнение значений JSON с различением boolean и number на любой глубине."""
     def visit(a, b, path):
         if isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys():
             for key in b:
-                visit(a[key], b[key], f"{path}[{key!r}]")
+                if not visit(a[key], b[key], f"{path}[{key!r}]"):
+                    return False
         elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
             for i, (left, right) in enumerate(zip(a, b)):
-                visit(left, right, f"{path}[{i}]")
+                if not visit(left, right, f"{path}[{i}]"):
+                    return False
         elif a != b or isinstance(a, bool) != isinstance(b, bool):
-            raise ValueError(f"{path}: получено {encode(a)}, ожидалось {encode(b)}")
+            if diagnostic:
+                raise ValueError(f"{path}: получено {encode(a)}, ожидалось {encode(b)}")
+            return False
+        return True
 
     # До сравнения исключаем множества, BLOB и другие значения вне модели JSON.
     encode(actual)
     encode(expected)
-    visit(actual, expected, "$")
-    return True
+    return visit(actual, expected, "$")
+
+
+def assert_json(actual, expected):
+    return json_equal(actual, expected, diagnostic=True)
 
 
 FUNCTIONS = {
@@ -89,6 +98,8 @@ FUNCTIONS = {
     "split": (2, lambda s, sep: str.split(s, sep)),
     "join": (2, lambda sep, items: str.join(sep, items)),
     "keys": (1, lambda obj: list(dict.keys(obj))),
+    "json_check": (2, json_check),
+    "json_equal": (2, json_equal),
     "assert_json": (2, assert_json),
     "json_decode_strict": (1, lambda text: decode(text, unique=True)),
     "assert_eq": (2, assert_eq),
@@ -109,7 +120,7 @@ ARITIES.update(print=1, tool=2, ai=1)
 
 
 def execute(program, tools=None, limit=None, output=print, trace=None, *, env=None, start_ip=0, data=None,
-            entry="<main>", arguments=(), model=None, client=None):
+            entry="<main>", arguments=(), model=None, client=None, explanation=None):
     stack, frames, handlers = [], [], []
     name, ip = entry, start_ip
     layouts = program.layouts
@@ -148,6 +159,8 @@ def execute(program, tools=None, limit=None, output=print, trace=None, *, env=No
         if limit is not None and steps >= limit:
             raise Error(ins.pos, "Исчерпан лимит инструкций")
         steps += 1
+        if explanation is not None:
+            explanation.observe(name, ins, stack, len(frames))
         if trace:
             trace(f"{name}:{ip:04} {code} {arg!r}  stack={stack!r}")
         ip += 1

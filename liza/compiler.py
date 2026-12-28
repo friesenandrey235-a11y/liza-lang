@@ -19,7 +19,7 @@ class Program(dict):
         self.arities = {}
 
 
-@dataclass
+@dataclass(slots=True)
 class Instruction:
     op: str
     arg: object
@@ -136,8 +136,10 @@ class Compiler:
             count = len(ctor.node.value[1]) if ctor else 0
             if len(args) != count:
                 raise Error(n.pos, f"{v} ожидает аргументов: {count}")
-            for child in args:
+            for index, child in enumerate(args):
                 self.visit(child)
+                if child.op == "const":
+                    self.check(child, ctor.node.types[0][index])
             self.emit(n, "NEW", (v, count))
         elif op == "try":
             handler = self.emit(n, "TRY")
@@ -151,12 +153,16 @@ class Compiler:
             self.visit(args[1])
             self.scopes.pop()
             done.arg = len(self.code)
-        elif op == "static" and "::".join(v) in self.program.signatures:
-            key = "::".join(v)
+        elif op == "call" or (op == "static" and "::".join(v) in self.program.signatures):
+            key = v if op == "call" else "::".join(v)
+            if key not in self.arities:
+                raise Error(n.pos, f"Неизвестная функция {key}")
             if len(args) != self.arities[key]:
                 raise Error(n.pos, f"{key} ожидает аргументов: {self.arities[key]}")
-            for child in args:
+            for index, child in enumerate(args):
                 self.visit(child)
+                if key in self.program.signatures and child.op == "const":
+                    self.check(child, self.program.annotations[key][0][index])
             self.emit(n, "CALL", (key, len(args)))
         elif op == "static":
             cls, method = v
@@ -174,8 +180,10 @@ class Compiler:
                     raise Error(n.pos, "Нужен экземпляр класса")
                 self.emit(n, "LOAD", self.lookup("λthis"))
             self.emit(n, "METHOD", (cls, method, bound))
-            for child in args:
+            for index, child in enumerate(args):
                 self.visit(child)
+                if child.op == "const":
+                    self.check(child, member.node.types[0][index])
             self.emit(n, "INVOKE", len(args))
         elif op == "for":
             if v == "λthis":
@@ -228,18 +236,10 @@ class Compiler:
         else:
             if op == "return" and not self.inside_function:
                 raise Error(n.pos, "return вне функции")
-            if op == "call":
-                if v not in self.arities:
-                    raise Error(n.pos, f"Неизвестная функция {v}")
-                if self.arities[v] != len(args):
-                    raise Error(n.pos, f"{v} ожидает аргументов: {self.arities[v]}")
-                v = (v, len(args))
             if op in ("list", "set"):
                 v = len(args)
-            for index, child in enumerate(args):
+            for child in args:
                 self.visit(child)
-                if op == "call" and v[0] in self.program.signatures and child.op == "const":
-                    self.check(child, self.program.annotations[v[0]][0][index])
             if op == "return" and args[0].op == "const":
                 self.check(args[0], self.result, result=True)
             self.emit(n, op.upper(), v)

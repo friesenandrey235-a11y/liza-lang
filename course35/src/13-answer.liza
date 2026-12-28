@@ -1,0 +1,7 @@
+class Timer {
+    private λm: int;
+    fn __construct(n: int) { λthis.λm = n; }
+    fn seconds(): int { return λthis.λm * 60; }
+}
+let t = new Timer(5);
+print(t.seconds());

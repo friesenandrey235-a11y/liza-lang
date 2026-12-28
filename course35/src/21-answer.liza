@@ -1,0 +1,11 @@
+fn test_notes() {
+    for t in ["A","B","C"] {
+        assert_eq(request("POST","/notes",{"title":t}).status,201);
+    }
+    assert_eq(request("POST","/notes",{"title":" "}).status,422);
+    let page = request("GET","/notes",null).body;
+    assert_eq(len(page.items),2);
+    assert_eq(page.items[0].title,"C");
+    assert_eq(page.items[1].title,"B");
+    assert_eq(page.next,2);
+}

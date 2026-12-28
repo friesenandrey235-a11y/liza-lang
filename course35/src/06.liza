@@ -1,0 +1,5 @@
+λtasks := ["SQL","HTTP","JSON"];
+print(λtasks[0]);
+print(λtasks[-1]);
+print(slice(λtasks,0,2));
+print(len(λtasks));

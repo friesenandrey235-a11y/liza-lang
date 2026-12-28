@@ -40,7 +40,10 @@ def main():
     parser.add_argument("--ollama", metavar="МОДЕЛЬ", help="Включить ai() для run")
     parser.add_argument("--api", action="store_true", help="Создать проект Liza Web")
     parser.add_argument("--app", type=Path, help="HTTP-приложение для test с временной базой")
+    parser.add_argument("--explain", action="store_true", help="Пояснять исполнение run или HTTP-запросы")
     args = parser.parse_args()
+    if args.explain and not (args.mode in ("run", "serve") or (args.mode == "test" and args.app)):
+        parser.error("--explain доступен для run, serve или test с --app")
     if args.index and (args.mode != "serve" or args.index.suffix != ".html"):
         parser.error("--index принимает .html только для serve")
     if args.app and args.mode not in ("check", "test"):
@@ -80,10 +83,10 @@ def main():
                 print(f"{route.method:6} {route.path:30} {route.action}")
         elif args.mode == "test":
             from .testing import run_tests
-            return run_tests(program, args.limit, app)
+            return run_tests(program, args.limit, app, args.explain)
         elif args.mode == "serve":
             from .web import serve
-            serve(program, args.db, args.port, args.limit, args.index)
+            serve(program, args.db, args.port, args.limit, args.index, args.explain)
         elif args.mode == "code":
             print(*listing(program), sep="\n")
         elif args.mode == "asm":
@@ -93,8 +96,15 @@ def main():
             print("OK")
         else:
             trace = (lambda s: print(s, file=sys.stderr)) if args.mode == "trace" else None
-            with Data(args.db, args.data_dir) as data:
-                execute(program, register(args.tool), args.limit, trace=trace, data=data, model=args.ollama)
+            from .explain import Explanation
+            explanation = Explanation() if args.explain else None
+            try:
+                with Data(args.db, args.data_dir) as data:
+                    execute(program, register(args.tool), args.limit, trace=trace, data=data,
+                            model=args.ollama, explanation=explanation)
+            finally:
+                if explanation is not None:
+                    print(*explanation.report(), sep="\n", file=sys.stderr)
         return 0
     except Error as exc:
         p = exc.pos

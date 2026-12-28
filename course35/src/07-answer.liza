@@ -1,0 +1,5 @@
+let a = object();
+let b = {"note":null};
+print("note" ∈ keys(a));
+print("note" ∈ keys(b));
+print(json_equal(a,b));

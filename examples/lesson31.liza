@@ -1,0 +1,19 @@
+# Занятие 1. Какие задачи уже завершены?
+namespace Tasks {
+    fn countDone(λtasks: list): int {
+        let total = 0;
+        for λtask in λtasks {
+            if json_equal(λtask?.done, true) {
+                total = total + 1;
+            }
+        }
+        return total;
+    }
+}
+
+λtasks := [
+    {"title":"Прочитать главу", "done":true},
+    {"title":"Проверить API", "done":1},
+    {"title":"Написать тест"}
+];
+print(Tasks::countDone(λtasks));

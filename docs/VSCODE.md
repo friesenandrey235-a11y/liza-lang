@@ -1,6 +1,8 @@
-# Установка Liza 3.0 в VS Code
+# Установка Liza 3.5 в VS Code
 
 Проверка проводилась на Linux x86-64. Для начала хватит Python 3.10 или новее со стандартным модулем sqlite3 и настольного VS Code. Компилятор Liza, виртуальная машина, стандартная библиотека и языковой сервер уже лежат в расширении. Глобально устанавливать пакеты Python не требуется.
+
+В версии 3.5 для обычного файла выберите команду **Liza: Запустить с объяснением** в палитре. Она выполняет программу с run --explain. Используйте только доверенный код. Шаблоны jcheck и httptest вставляют проверку контракта и заготовку HTTP-теста.
 
 ## 1. Проверить программы
 
@@ -14,19 +16,19 @@ python3 -c "import sys, sqlite3; print(sys.version)"
 
 ## 2. Установить расширение
 
-1. Скачайте [liza-language-3.0.0.vsix](https://raw.githubusercontent.com/friesenandrey235-a11y/liza-lang/v3.0.0/dist/liza-language-3.0.0.vsix) или возьмите файл из dist в архиве исходников.
+1. Возьмите [liza-language-3.5.0.vsix](../dist/liza-language-3.5.0.vsix) из папки dist этого комплекта.
 2. В VS Code откройте палитру команд через Ctrl+Shift+P или на macOS через Cmd+Shift+P. Введите **Extensions: Install from VSIX...** и выберите скачанный файл. Если редактор предлагает перезагрузить окно, сделайте это.
 3. Откройте свою папку для упражнений через File → Open Folder. Расширение запускает интерпретатор и работает в доверенных рабочих пространствах. Подтверждайте доверие только для знакомого кода. Для проверки можно создать пустую папку самостоятельно.
-4. В расширениях найдите **Liza · Developing Lab** версии 3.0.0. Если прежде вручную задавали Liza: Executable, очистите это значение для встроенной версии и вызовите Developer: Reload Window.
+4. В расширениях найдите **Liza · Developing Lab** версии 3.5.0. Если прежде вручную задавали Liza: Executable, очистите это значение для встроенной версии и вызовите Developer: Reload Window.
 
 Если доступна команда code, из корня распакованных исходников можно установить расширение через терминал.
 
 ~~~sh
-code --install-extension dist/liza-language-3.0.0.vsix
+code --install-extension dist/liza-language-3.5.0.vsix
 code --list-extensions --show-versions
 ~~~
 
-Ожидаемая строка в списке — developing-lab.liza-language@3.0.0. См. [инструкцию VS Code по установке VSIX](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_install-from-a-vsix).
+Ожидаемая строка в списке — developing-lab.liza-language@3.5.0. См. [инструкцию VS Code по установке VSIX](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace#_install-from-a-vsix).
 
 ## 3. Запустить первую программу
 
@@ -43,7 +45,7 @@ print("Привет, " + λname + "!");
 
 ## 4. Терминал и свои сборки
 
-Расширение не добавляет глобальную команду liza. Для работы из терминала скачайте [исходники 3.0.0](https://github.com/friesenandrey235-a11y/liza-lang/archive/refs/tags/v3.0.0.zip), распакуйте и перейдите в корень проекта.
+Расширение не добавляет глобальную команду liza. Для работы из терминала перейдите в корень распакованного комплекта.
 
 ~~~sh
 python3 -m liza --version

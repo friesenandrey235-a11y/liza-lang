@@ -1,0 +1,8 @@
+interface Label {
+    fn text(): string;
+}
+class Local implements Label {
+    fn text(): string { return "SQLite"; }
+}
+fn show(x: Label) { print(x.text()); }
+show(new Local());

@@ -29,7 +29,7 @@ class Application:
         with Data(self.db) as data:
             execute(self.program, data=data, limit=self.limit)
 
-    def dispatch(self, request):
+    def dispatch(self, request, explanation=None):
         action = "handle"
         method = request["method"]
         if self.index is not None and request["path"] == "/":
@@ -40,7 +40,8 @@ class Application:
                 return 405, b'{"error":"Method not allowed"}', allow
             return 200, self.index, {"Content-Type": "text/html; charset=utf-8"}
         if self.program.routes:
-            action, params, allow = resolve(self.program.routes, method, request["path"])
+            action, params, allow = resolve(self.program.routes, method, request["path"],
+                                            explanation=explanation)
             if not allow:
                 raise Reject(404, "Not found")
             if method == "OPTIONS":
@@ -51,6 +52,8 @@ class Application:
         if method == "HEAD":
             request["method"] = "GET"
         with Data(self.db) as data:
+            if explanation is not None:
+                explanation.update(action=action, data=data)
             result = execute(self.program, data=data, limit=self.limit,
                              entry=action, arguments=(request,))
             if not isinstance(result, dict) or "body" not in result:
@@ -114,15 +117,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_api(self):
         headers = {}
+        explanation = {} if self.server.explain else None
         try:
             try:
                 request = self.read_request()
             except (ValueError, RecursionError, TimeoutError):
                 raise Reject(400, "Invalid request or JSON") from None
-            status, payload, headers = self.server.app.dispatch(request)
+            status, payload, headers = self.server.app.dispatch(request, explanation)
         except Reject as error:
             status = error.status
             body = error.message
+            if explanation is not None and status == 422 and isinstance(body, dict):
+                reason = body.get("code")
+                if isinstance(reason, str):
+                    explanation["reason"] = {
+                        "unknown_field": "неизвестное поле",
+                        "required": "пропущено обязательное поле",
+                        "type": "неверный тип данных",
+                    }.get(reason, "")
             try:
                 payload = encode({"error": body} if isinstance(body, str) else body).encode("utf-8")
             except (ValueError, TypeError, RecursionError):
@@ -130,6 +142,16 @@ class Handler(BaseHTTPRequestHandler):
         except (Error, ValueError, TypeError, RecursionError) as error:
             print(f"Liza HTTP: {error}", file=sys.stderr)
             status, payload = 500, b'{"error":"Handler failed"}'
+        if explanation is not None:
+            # Только метаданные программы и счётчики. Не печатаем ввод клиента.
+            data = explanation.get("data")
+            route = explanation.get("route", "—")
+            action = explanation.get("action", "—")
+            reason = explanation.get("reason", "")
+            print(f"{self.command} {route} → {action} · HTTP {status} {reason}".rstrip()
+                  + f" · SQL-вызовов {data.statements if data else 0}"
+                  + f" · транзакция SQLite: {data.transaction if data else 'нет'}",
+                  file=sys.stderr, flush=True)
         self.send_response(status)
         for key, value in headers.items():
             self.send_header(key, value)
@@ -146,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
     do_OPTIONS = do_HEAD = do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_api
 
 
-def server(program, db=None, port=0, limit=None, index=None):
+def server(program, db=None, port=0, limit=None, index=None, explain=False):
     app = Application(program, db, limit)
     if index is not None:
         if not program.routes or any(route.path == "/" for route in program.routes):
@@ -159,11 +181,12 @@ def server(program, db=None, port=0, limit=None, index=None):
         httpd.server_close()
         raise
     httpd.app = app
+    httpd.explain = explain
     return httpd
 
 
-def serve(program, db, port, limit, index=None):
-    with server(program, db, port, limit, index) as httpd:
+def serve(program, db, port, limit, index=None, explain=False):
+    with server(program, db, port, limit, index, explain) as httpd:
         print(f"Liza · http://127.0.0.1:{httpd.server_port} · Ctrl+C для выхода", flush=True)
         try:
             httpd.serve_forever()

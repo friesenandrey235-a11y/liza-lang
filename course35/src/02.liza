@@ -1,0 +1,5 @@
+λname := "Андрей";
+let minutes = 20;
+minutes = minutes + 5;
+print("Привет, " + λname);
+print(minutes);

@@ -1,0 +1,6 @@
+let t = 137;
+let hours = div(t, 60);
+let rest = t % 60;
+print(hours);
+print(rest);
+assert_eq(hours * 60 + rest, t);

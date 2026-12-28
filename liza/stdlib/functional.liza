@@ -20,3 +20,24 @@ fn reduce(λitems: list, λinitial, λstep: callable) {
 fn compose(λf: callable, λg: callable): callable {
     return fn(λx) => λf(λg(λx));
 }
+
+fn some(λitems: list, λpredicate: callable): bool {
+    for λitem in λitems {
+        if λpredicate(λitem) { return true; }
+    }
+    return false;
+}
+
+fn every(λitems: list, λpredicate: callable): bool {
+    for λitem in λitems {
+        if !λpredicate(λitem) { return false; }
+    }
+    return true;
+}
+
+fn find_first(λitems: list, λpredicate: callable, λfallback) {
+    for λitem in λitems {
+        if λpredicate(λitem) { return λitem; }
+    }
+    return λfallback;
+}

@@ -1,0 +1,5 @@
+import "std/functional";
+let xs = [3,7,12];
+print(find_first(xs,fn(x) => x > 5,0));
+print(every(xs,fn(x) => x > 0));
+print(some(xs,fn(x) => x < 0));

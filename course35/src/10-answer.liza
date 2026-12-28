@@ -1,0 +1,5 @@
+fn multiplier(k: int): callable {
+    return fn(x) => x * k;
+}
+let triple = multiplier(3);
+print(triple(7));

@@ -1,0 +1,5 @@
+import "std/functional";
+let xs = [10,0,15];
+let done = filter(xs,fn(x) => x > 0);
+let seconds = map(done,fn(x) => x * 60);
+print(reduce(seconds,0,fn(a,b) => a + b));

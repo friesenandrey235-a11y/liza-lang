@@ -1,0 +1,2 @@
+print("Liza");
+print(3 * 25);

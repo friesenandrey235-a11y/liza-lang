@@ -1,0 +1,5 @@
+sql("CREATE TABLE IF NOT EXISTS study(title TEXT)",[]);
+let title = "Liza's API";
+sql("INSERT INTO study(title) VALUES (?)",[title]);
+let rows = sql("SELECT title FROM study ORDER BY rowid",[]);
+print(rows[0].title);

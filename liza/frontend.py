@@ -10,7 +10,7 @@ class Error(Exception):
         super().__init__(message)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Token:
     text: str
     line: int
@@ -18,7 +18,7 @@ class Token:
     path: str = ""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Node:
     op: str
     pos: Token

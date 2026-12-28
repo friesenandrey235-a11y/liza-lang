@@ -1,0 +1,6 @@
+let n = 86;
+let groups = div(n,12);
+let tail = n % 12;
+assert_eq(groups * 12 + tail,n);
+print(groups);
+print(tail);

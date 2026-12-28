@@ -1,0 +1,4 @@
+route GET "/hello/{name}" => hello;
+fn hello(r: object): object {
+    return response(200,{"name":r.params.name});
+}

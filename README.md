@@ -1,8 +1,8 @@
-# Liza 3.0.0 · Developing Lab
+# Liza 3.5.0 · Developing Lab
 
 Liza — учебный язык серверной разработки с собственным компилятором и виртуальной машиной на Python. В комплекте есть локальный HTTP-сервер, JSON, SQLite и тестовый клиент.
 
-**[Скачать расширение VS Code 3.0.0](https://raw.githubusercontent.com/friesenandrey235-a11y/liza-lang/v3.0.0/dist/liza-language-3.0.0.vsix)** · [Инструкция по установке](docs/VSCODE.md) · [Обзор версии 3.0](docs/LIZA-3.md)
+**[Расширение VS Code 3.5.0](dist/liza-language-3.5.0.vsix)** · [Установка](docs/VSCODE.md) · [Изменения 3.5](docs/LIZA-3.5.md) · [Курс HTML](course35/Liza-3.5-Course.html) · [Курс PDF](course35/Liza-3.5-Course.pdf)
 
 Требуется Python 3.10+ с SQLite. В VS Code выберите Extensions: Install from VSIX..., откройте свой файл hello.liza и нажмите ▶.
 

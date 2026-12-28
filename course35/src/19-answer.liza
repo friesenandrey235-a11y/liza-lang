@@ -1,0 +1,7 @@
+fn test_form() {
+    let r = request("POST","/notes",{"title":" SQL "});
+    assert_eq(r.body.title,"SQL");
+    assert_eq(request("POST","/notes",{"title":" "}).status,422);
+    let bad = request("POST","/notes",{"title":"A","statuz":1});
+    assert_eq(bad.body.code,"unknown_field");
+}

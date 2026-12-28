@@ -33,9 +33,9 @@ def request(address, method, path, body):
 
 
 @contextmanager
-def test_client(app, limit):
+def test_client(app, limit, explain=False):
     with TemporaryDirectory() as folder:
-        with server(app, db=Path(folder) / "test.sqlite3", limit=limit) as http:
+        with server(app, db=Path(folder) / "test.sqlite3", limit=limit, explain=explain) as http:
             worker = Thread(target=http.serve_forever, args=(0.02,), daemon=True)
             worker.start()
             try:

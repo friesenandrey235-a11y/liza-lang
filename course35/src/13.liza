@@ -1,0 +1,11 @@
+class Counter {
+    private λn: int;
+    fn __construct(n: int) { λthis.λn = n; }
+    fn next(): int {
+        λthis.λn = λthis.λn + 1;
+        return λthis.λn;
+    }
+}
+let c = new Counter(4);
+print(c.next());
+print(c.next());

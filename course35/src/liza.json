@@ -1,0 +1,8 @@
+{
+  "name": "course",
+  "version": "1.0.0",
+  "entry": "21.liza",
+  "dependencies": {
+    "betty": "vendor/betty"
+  }
+}

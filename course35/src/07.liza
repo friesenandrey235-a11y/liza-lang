@@ -1,0 +1,6 @@
+λitem := {"title":"SQL","done":false};
+print(λitem.title);
+print(λitem?.note ?? "Нет заметки");
+print(λitem?.done ?? true);
+λnext := {...λitem,"done":true};
+print(λnext.done);

@@ -1,0 +1,9 @@
+import "std/functional";
+λpositive := fn(λx) => λx > 0;
+assert_eq(every([],λpositive),true);
+assert_eq(some([],λpositive),false);
+assert_eq(find_first([],λpositive,-1),-1);
+assert_eq(find_first([-1,2,3],λpositive,0),2);
+assert_eq(some([1,0],fn(x) => 1 / x > 0),true);
+assert_eq(every([-1,0],fn(x) => 1 / x > 0),false);
+print(find_first([3,7,12],fn(n) => n > 5,0));

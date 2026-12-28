@@ -2,7 +2,7 @@
   "name": "liza-language",
   "displayName": "Liza · Developing Lab",
   "publisher": "developing-lab",
-  "version": "3.0.0",
+  "version": "3.5.0",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -46,6 +46,11 @@
         "title": "Liza: Запустить файл",
         "enablement": "editorLangId == liza",
         "icon": "$(play)"
+      },
+      {
+        "command": "liza.explain",
+        "title": "Liza: Запустить с объяснением",
+        "enablement": "editorLangId == liza"
       },
       {
         "command": "liza.check",
@@ -94,5 +99,5 @@
     }
   },
   "license": "Apache-2.0",
-  "description": "Liza 3.0, запуск программ, тесты, проверка и переход к определениям. Требуется Python 3.10+."
+  "description": "Liza 3.5, запуск программ, тесты, проверка и переход к определениям. Требуется Python 3.10+."
 }

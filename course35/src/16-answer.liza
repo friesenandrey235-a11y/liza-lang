@@ -1,0 +1,4 @@
+fn test_values() {
+    assert_json({"x":1,"y":2},{"y":2,"x":1});
+    assert_eq(json_equal(false,0),false);
+}

@@ -1,0 +1,8 @@
+fn title(s: string): string {
+    if len(trim(s)) == 0 {
+        throw {"field":"title"};
+    }
+    return trim(s);
+}
+try { print(title("  ")); }
+catch (problem) { print(problem.field); }

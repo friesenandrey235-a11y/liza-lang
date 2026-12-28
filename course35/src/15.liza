@@ -1,0 +1,7 @@
+let rule = {"title":"string","tags?":["string"]};
+let a = {"title":"SQL"};
+print(json_check(a,rule));
+let b = {"title":"SQL","tags":["db",7]};
+let issue = json_check(b,rule);
+print(issue.code);
+print(json_encode(issue.path));

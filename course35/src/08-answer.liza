@@ -1,0 +1,5 @@
+fn label(name: ?string): string {
+    return trim(name ?? "Без имени");
+}
+print(label(null));
+print(label("  Liza "));

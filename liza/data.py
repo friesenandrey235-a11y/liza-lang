@@ -27,6 +27,8 @@ class Data:
     def __init__(self, db=None, directory=None):
         self.db = db
         self.directory = directory
+        self.statements = 0
+        self.transaction = "нет"
         self.connection = None
 
     def __enter__(self):
@@ -36,11 +38,14 @@ class Data:
         if self.connection is not None:
             con, self.connection = self.connection, None
             try:
+                self.transaction = "ошибка завершения"
                 con.set_authorizer(None)
                 if exc_type:
                     con.rollback()
+                    self.transaction = "откат"
                 else:
                     con.commit()
+                    self.transaction = "фиксация"
             except sqlite3.Error as error:
                 raise ValueError(f"SQLite: {error}") from None
             finally:
@@ -58,6 +63,7 @@ class Data:
                 self.connection.execute("PRAGMA foreign_keys=ON")
                 self.connection.execute("BEGIN")
                 self.connection.set_authorizer(authorize)
+            self.statements += 1
             cursor = self.connection.execute(statement, params)
             if cursor.description:
                 return [dict(row) for row in cursor]

@@ -1,0 +1,5 @@
+fn validSize(n: int): bool {
+    return n >= 1 && n <= 100;
+}
+print(validSize(1));
+print(validSize(101));

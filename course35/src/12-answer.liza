@@ -1,0 +1,7 @@
+fn page(n: int): int {
+    if n < 1 { throw "Неверная страница"; }
+    return n;
+}
+try { print(page(0)); }
+catch (e) { print(e); }
+print(page(2));

@@ -1,0 +1,7 @@
+λtitle := "  API  ";
+λsize := len(trim(λtitle));
+if λsize > 0 && λsize <= 8 {
+    print("Сохранить");
+} else {
+    print("Исправить");
+}

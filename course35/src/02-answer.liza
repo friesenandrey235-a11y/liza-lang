@@ -1,0 +1,4 @@
+λtotal := 90;
+let spent = 35;
+λtotal = λtotal - spent;
+print(λtotal);

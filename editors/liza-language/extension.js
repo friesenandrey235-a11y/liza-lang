@@ -12,7 +12,7 @@ function activate(context) {
   }
   const executable = configured || (process.platform === 'win32' ? 'python' : 'python3');
   const prefix = configured ? [] : ['-I', path.join(__dirname, 'runtime', 'launch.py')];
-  for (const mode of ['run', 'check', 'routes', 'test', 'serve']) {
+  for (const mode of ['run', 'explain', 'check', 'routes', 'test', 'serve']) {
     context.subscriptions.push(vscode.commands.registerCommand('liza.' + mode, async () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (!doc || doc.languageId !== 'liza' || doc.uri.scheme !== 'file') {
@@ -20,7 +20,7 @@ function activate(context) {
       }
       if (doc.isDirty && !(await doc.save())) return;
       const cwd = path.dirname(doc.fileName);
-      const args = [mode, doc.fileName];
+      const args = mode === 'explain' ? ['run', doc.fileName, '--explain'] : [mode, doc.fileName];
       if (mode === 'test' && path.basename(doc.fileName) === 'http_tests.liza') {
         args.push('--app', path.join(cwd, 'main.liza'));
       }

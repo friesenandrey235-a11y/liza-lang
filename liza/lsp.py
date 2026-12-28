@@ -10,6 +10,17 @@ from .modules import load
 from .vm import ARITIES
 
 
+HELP = {
+    "json_check": "json_check(value, schema) → null или ошибка с code и path",
+    "json_equal": "json_equal(a, b) → bool · различает false и 0",
+    "sql": "sql(statement, params) · параметры передаются списком",
+    "some": "some(items, predicate) → bool · хотя бы один",
+    "every": "every(items, predicate) → bool · все элементы",
+    "find_first": "find_first(items, predicate, fallback) · первое совпадение",
+    "request": "request(method, path, body) · тест с --app",
+}
+
+
 def analyze(uri, source):
     path = Path(unquote(urlsplit(uri).path))
     try:
@@ -125,7 +136,7 @@ def main():
             if any(name.startswith("test_") for name in signatures.get(uri, {})):
                 functions.setdefault("request", 3)
             response["result"] = [
-                {"label": name, "kind": 3, "detail": f"Аргументов: {arity}"}
+                {"label": name, "kind": 3, "detail": HELP.get(name, f"Аргументов: {arity}")}
                 for name, arity in sorted(functions.items())
             ] + [{"label": word, "kind": 14}
                  for word in sorted(RESERVED | {"for", "in", "import", "external", "route", "use",

@@ -63,18 +63,20 @@ def compile_routes(nodes, signatures):
     return sorted(routes, key=lambda route: route.path.count("{"))
 
 
-def resolve(routes, method, path):
+def resolve(routes, method, path, *, explanation=None):
     parts = path[1:].split("/")
     matches = {}
     for route in routes:
         params = route.match(parts)
         if params is not None:
-            matches.setdefault(route.method, (route.action, params))
+            matches.setdefault(route.method, (route, params))
     if not matches:
         return None, {}, ""
     allowed = [m for m in METHODS if m in matches]
     if "GET" in matches:
         allowed.insert(1, "HEAD")
     allowed.append("OPTIONS")
-    action, params = matches.get("GET" if method == "HEAD" else method, (None, {}))
-    return action, params, ", ".join(allowed)
+    route, params = matches.get("GET" if method == "HEAD" else method, (None, {}))
+    if route and explanation is not None:
+        explanation["route"] = route.path
+    return route.action if route else None, params, ", ".join(allowed)

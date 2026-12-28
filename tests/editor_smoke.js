@@ -51,6 +51,8 @@ async function run() {
     assert.ok(target.uri.pathname.endsWith('/controllers.liza'));
     const suggestions=await complete.provideCompletionItems(doc,pos);
     assert.ok(suggestions.some(item=>item.label==='show_task'));
+    assert.ok(suggestions.some(item=>item.label==='json_check' && item.detail.includes('schema')));
+    assert.deepEqual((await commands['liza.explain']()).args,['run',file,'--explain']);
     assert.deepEqual((await commands['liza.run']()).args,['run',file]);
     assert.deepEqual((await commands['liza.routes']()).args,['routes',file]);
     const serve=await commands['liza.serve']();

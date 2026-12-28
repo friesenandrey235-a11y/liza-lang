@@ -1,0 +1,9 @@
+import "pkg/betty";
+route POST "/notes" => store;
+fn store(r: object): object {
+    let error = new Input(r).contract({"title":"string"});
+    if error != null { return error; }
+    let title = trim(r.body.title);
+    if len(title) == 0 { return response(422,"Empty"); }
+    return response(200,{"title":title});
+}

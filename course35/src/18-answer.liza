@@ -1,0 +1,6 @@
+fn test_hello() {
+    let r = request("GET","/hello/Liza",null);
+    assert_eq(r.status,200);
+    assert_json(r.body,{"name":"Liza"});
+    assert_eq(request("GET","/missing",null).status,404);
+}

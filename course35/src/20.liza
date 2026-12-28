@@ -1,0 +1,18 @@
+import "pkg/betty";
+class Note extends Model {
+    fn table(): string { return "notes"; }
+    fn fields(): list { return ["title"]; }
+}
+fn createNotes() {
+    sql("CREATE TABLE notes(id INTEGER PRIMARY KEY,title TEXT)",[]);
+}
+Schema::apply("001_notes",createNotes);
+Schema::apply("001_notes",createNotes);
+route GET "/history" => history;
+fn history(r) { return response(200,Schema::history()); }
+route POST "/notes" => save;
+fn save(r) {
+    let bad = new Input(r).contract({"title":"string"});
+    if bad != null { return bad; }
+    return response(201,new Note(r.body).insert());
+}
