@@ -1,0 +1,43 @@
+fn test_lifecycle() {
+    let created = request("POST", "/tasks", {"title": "Проверить Liza"});
+    assert_eq(created.status, 201);
+    assert_json(created.body, {"title":"Проверить Liza", "status":"open", "id":1});
+    let path = "/tasks/" + json_encode(created.body.id);
+    let updated = request("PATCH", path, {"status":"done"});
+    assert_eq(updated.body.status, "done");
+    assert_eq(request("GET", "/tasks?status=open", null).body, []);
+    assert_json(request("GET", path, null).body, updated.body);
+    assert_eq(request("DELETE", path, null).status, 204);
+    assert_eq(request("GET", path, null).status, 404);
+}
+
+fn test_validation() {
+    assert_eq(request("POST", "/tasks", {"title":" "}).status, 422);
+    assert_eq(request("GET", "/tasks", null).body, []);
+}
+
+fn test_method() {
+    let result = request("PUT", "/tasks", null);
+    assert_eq(result.status, 405);
+    assert_eq(result.headers.allow, "GET, HEAD, POST, OPTIONS");
+}
+
+fn test_errors() {
+    assert_json(request("POST", "/tasks", []).body, {"error":"Проверьте данные","field":"body","path":[],"code":"type","expected":"object"});
+    assert_eq(request("GET", "/tasks?status=bad", null).status, 400);
+    assert_eq(request("PATCH", "/tasks/1", {"status":"later"}).status, 422);
+    assert_eq(request("GET", "/tasks/01", null).status, 404);
+    assert_eq(request("DELETE", "/tasks/999", null).status, 404);
+}
+
+fn test_unknown_field() {
+    let result = request("POST","/tasks",{"title":"Test","statuz":"open"});
+    assert_eq(result.status,422);
+    assert_eq(result.body.code,"unknown_field");
+    assert_eq(result.body.field,"statuz");
+    assert_json(request("GET","/tasks",null).body,[]);
+    request("POST","/tasks",{"title":"Test"});
+    let bad = request("PATCH","/tasks/1",{"status":"done","extra":false});
+    assert_eq(bad.status,422);
+    assert_eq(request("GET","/tasks/1",null).body.status,"open");
+}

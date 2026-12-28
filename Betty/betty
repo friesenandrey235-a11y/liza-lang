@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Команды проекта Betty. Требуется Liza 3.5."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="betty")
+    parser.add_argument("--version", action="version", version="Betty 1.0.0")
+    commands = parser.add_subparsers(dest="cmd", required=True)
+    if (ROOT / "template").is_dir():
+        commands.add_parser("new").add_argument("directory", type=Path)
+    commands.add_parser("routes")
+    commands.add_parser("migrate").add_argument("--db", default="tasks.sqlite3")
+    commands.add_parser("migrations").add_argument("--db", type=Path, required=True)
+    tests = commands.add_parser("test")
+    serve = commands.add_parser("serve")
+    for command in (tests, serve):
+        command.add_argument("--explain", action="store_true", help="Пояснять запросы HTTP")
+    serve.add_argument("--index")
+    serve.add_argument("--port", type=int, default=8080)
+    serve.add_argument("--db", default="tasks.sqlite3")
+    args = parser.parse_args()
+    if args.cmd == "new":
+        shutil.copytree(ROOT / "template", args.directory,
+                        ignore=shutil.ignore_patterns("*.sqlite3*", "__pycache__"))
+        print(f"Создан проект {args.directory}")
+        return
+    if args.cmd == "migrations":
+        import sqlite3
+        if not args.db.is_file():
+            parser.error("Нужен существующий файл базы")
+        try:
+            db = sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)
+            try:
+                for name, applied in db.execute("SELECT name,applied FROM betty_migrations ORDER BY rowid"):
+                    print(f"{applied}  {name}")
+            finally:
+                db.close()
+        except sqlite3.Error as exc:
+            parser.error(f"Не удалось прочитать историю миграций: {exc}")
+        return
+    sibling = ROOT.parent / "liza-cli"
+    binary = os.getenv("LIZA_BIN") or (sibling if sibling.is_file() else "liza")
+    if not Path("main.liza").is_file():
+        parser.error("Перейдите в каталог с main.liza")
+
+    def run(*arguments):
+        subprocess.run([binary, *arguments], check=True)
+
+    extra = ["--explain"] if getattr(args, "explain", False) else []
+    if args.cmd == "test":
+        run("test", "checks.liza")
+        run("test", "http_tests.liza", "--app", "main.liza", *extra)
+    elif args.cmd == "migrate":
+        run("run", "main.liza", "--db", args.db)
+    elif args.cmd == "serve":
+        run("serve", "main.liza", "--port", str(args.port), "--db", args.db, *(["--index", args.index] if args.index else []), *extra)
+    else:
+        run("routes", "main.liza")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        sys.exit(exc.returncode)
+    except OSError as exc:
+        sys.exit(f"Betty: {exc}")
+    except KeyboardInterrupt:
+        sys.exit(130)

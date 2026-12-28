@@ -4,6 +4,8 @@ Liza — учебный язык серверной разработки с со
 
 **[Расширение VS Code 3.5.0](dist/liza-language-3.5.0.vsix)** · [Установка](docs/VSCODE.md) · [Изменения 3.5](docs/LIZA-3.5.md) · [Курс HTML](course35/Liza-3.5-Course.html) · [Курс PDF](course35/Liza-3.5-Course.pdf)
 
+[Betty 1.0](Betty/README.md) — самостоятельный фреймворк. Для проверки из корня выполните `(cd Betty/template && ../betty test)`. Journal в этот репозиторий не входит.
+
 Требуется Python 3.10+ с SQLite. В VS Code выберите Extensions: Install from VSIX..., откройте свой файл hello.liza и нажмите ▶.
 
 ~~~liza

@@ -1,0 +1,35 @@
+interface Tasks {
+    fn all(λstatus: ?string): list;
+    fn find(λid: string): ?object;
+    fn add(λtitle: string): object;
+    fn update(λid: string, λstatus: string): bool;
+    fn remove(λid: string): bool;
+}
+
+final class SQLiteTasks implements Tasks {
+    fn all(λstatus: ?string): list {
+        if λstatus == null {
+            return sql("SELECT id,title,status FROM tasks ORDER BY id", []);
+        }
+        return sql("SELECT id,title,status FROM tasks WHERE status = ? ORDER BY id", [λstatus]);
+    }
+
+    fn find(λid: string): ?object {
+        λrows := sql("SELECT id,title,status FROM tasks WHERE id = ?", [λid]);
+        if len(λrows) == 0 { return null; }
+        return λrows[0];
+    }
+
+    fn add(λtitle: string): object {
+        λsaved := sql("INSERT INTO tasks(title,status) VALUES (?, 'open')", [λtitle]);
+        return {"id": λsaved.last_id, "title": λtitle, "status": "open"};
+    }
+
+    fn update(λid: string, λstatus: string): bool {
+        return sql("UPDATE tasks SET status = ? WHERE id = ?", [λstatus, λid]).changes > 0;
+    }
+
+    fn remove(λid: string): bool {
+        return sql("DELETE FROM tasks WHERE id = ?", [λid]).changes > 0;
+    }
+}

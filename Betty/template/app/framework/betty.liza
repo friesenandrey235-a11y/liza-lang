@@ -1,0 +1,164 @@
+abstract class Controller {
+    protected fn ok(λbody): object { return response(200, λbody); }
+    protected fn created(λbody): object { return response(201, λbody); }
+    protected fn missing(): object { return response(404, {"error": "Not found"}); }
+    protected fn invalid(λfield: string): object {
+        return response(422, {"error": "Invalid input", "field": λfield});
+    }
+}
+
+final class Input {
+    private λbody;
+
+    public fn __construct(λrequest: object) { λthis.λbody = λrequest.body; }
+
+    # Возвращает готовый ответ 422 либо null. Правила для тела другого типа задаёт контроллер.
+    public fn rejectUnknown(λallowed: list) {
+        if is_object(λthis.λbody) {
+            for λkey in keys(λthis.λbody) {
+                if λkey ∉ λallowed {
+                    return response(422, {"code":"unknown_field","field":λkey,"error":"Неизвестное поле"});
+                }
+            }
+        }
+        return null;
+    }
+
+    public fn contract(λschema: object) {
+        λproblem := json_check(λthis.λbody, λschema);
+        if λproblem == null { return null; }
+        λfield := "body";
+        if len(λproblem.path) > 0 { λfield = λproblem.path[0]; }
+        return response(422,{...λproblem,"field":λfield,"error":"Проверьте данные"});
+    }
+
+    public fn field(λkey: string, λrule: callable) {
+        if !is_object(λthis.λbody) { return null; }
+        λvalue := get(λthis.λbody, λkey, null);
+        if !λrule(λvalue) { return null; }
+        return λvalue;
+    }
+}
+
+# Each migration runs in the initialization transaction managed by Liza.
+final class Schema {
+    private static fn ensure(): void {
+        sql("CREATE TABLE IF NOT EXISTS betty_migrations(name TEXT PRIMARY KEY, applied TEXT DEFAULT CURRENT_TIMESTAMP)", []);
+    }
+
+    static fn history(): list {
+        Schema::ensure();
+        return sql("SELECT name,applied FROM betty_migrations ORDER BY rowid", []);
+    }
+
+    static fn apply(λname: string, λmigrate: callable): void {
+        if len(trim(λname)) == 0 { throw "Empty migration name"; }
+        Schema::ensure();
+        if len(sql("SELECT name FROM betty_migrations WHERE name=?", [λname])) == 0 {
+            λmigrate();
+            sql("INSERT INTO betty_migrations(name) VALUES (?)", [λname]);
+        }
+    }
+}
+
+# A row maps to one model. Table and column names come from the model.
+abstract class Model {
+    protected λrow: object;
+    abstract public fn table(): string;
+    abstract public fn fields(): list;
+
+    fn __construct(λdata: object) { λthis.λrow = λdata; }
+    fn data(): object { return λthis.λrow; }
+
+    protected final fn identifier(λs: string): string {
+        if len(λs) == 0 { throw "Empty identifier"; }
+        for λc in λs {
+            if λc ∉ "abcdefghijklmnopqrstuvwxyz0123456789_" { throw "Invalid identifier"; }
+        }
+        return λs;
+    }
+
+    fn find(λid: int|string): bool {
+        λrows := sql("SELECT * FROM " + λthis.identifier(λthis.table()) + " WHERE id=?", [λid]);
+        if len(λrows) == 0 { λthis.λrow = object(); return false; }
+        λthis.λrow = λrows[0];
+        return true;
+    }
+
+    # Курсор — id последней показанной строки. Условие по нему строгое.
+    fn page(λlimit: int, λbefore: ?int, λwhere: object): object {
+        if λlimit < 1 || λlimit > 100 { throw "Invalid page size"; }
+        λquery := "SELECT * FROM " + λthis.identifier(λthis.table()) + " WHERE 1=1";
+        λargs := [];
+        if λbefore != null {
+            if λbefore < 1 || λbefore > 9223372036854775807 { throw "Invalid cursor"; }
+            λquery = λquery + " AND id < ?";
+            λargs = [λbefore];
+        }
+        for λfield in keys(λwhere) {
+            if λfield ∉ λthis.fields() { throw "Unknown filter"; }
+            λquery = λquery + " AND " + λthis.identifier(λfield) + " IS ?";
+            λargs = λargs + [λwhere[λfield]];
+        }
+        λrows := sql(λquery + " ORDER BY id DESC LIMIT ?", λargs + [λlimit + 1]);
+        λcursor := null;
+        if len(λrows) > λlimit {
+            λrows = slice(λrows,0,λlimit);
+            λcursor = λrows[λlimit - 1].id;
+        }
+        return {"items":λrows,"next":λcursor};
+    }
+
+    fn insert(): object {
+        λnames := [];
+        λmarks := [];
+        λvalues := [];
+        for λfield in λthis.fields() {
+            λnames = λnames + [λthis.identifier(λfield)];
+            λmarks = λmarks + ["?"];
+            λvalues = λvalues + [λthis.λrow[λfield]];
+        }
+        λsaved := sql("INSERT INTO " + λthis.identifier(λthis.table()) + "(" + join(",",λnames) + ") VALUES (" + join(",",λmarks) + ")", λvalues);
+        if !λthis.find(λsaved.last_id) { throw "Missing row"; }
+        return λthis.data();
+    }
+}
+
+final class Pipeline {
+    static fn run(λrequest: object, λlayers: list, λhandler: callable): object {
+        λnext := λhandler;
+        for λi in range(0, len(λlayers)) {
+            λlayer := λlayers[-1-λi];
+            λafter := λnext;
+            λnext = fn(λr) => λlayer(λr, λafter);
+        }
+        return λnext(λrequest);
+    }
+}
+
+# Для таблиц с id, revision и updated. Поля записи определяет модель.
+abstract class RevisionModel extends Model {
+    final fn replace(λvalues: object, λrevision: int): bool {
+        λparts := [];
+        λargs := [];
+        for λfield in λthis.fields() {
+            if λfield ∈ ["id","updated","revision"] { throw "Reserved field"; }
+            λparts = λparts + [λthis.identifier(λfield) + "=?"];
+            λargs = λargs + [λvalues[λfield]];
+        }
+        λid := λthis.λrow.id;
+        λresult := sql("UPDATE " + λthis.identifier(λthis.table()) + " SET " + join(",", λparts)
+            + ",revision=revision+1,updated=CURRENT_TIMESTAMP WHERE id=? AND revision=?",
+            λargs + [λid,λrevision]);
+        if λresult.changes != 1 { return false; }
+        return λthis.find(λid);
+    }
+
+    final fn deleteAt(λrevision: int): bool {
+        λresult := sql("DELETE FROM " + λthis.identifier(λthis.table()) + " WHERE id=? AND revision=?",
+            [λthis.λrow.id,λrevision]);
+        if λresult.changes != 1 { return false; }
+        λthis.λrow = object();
+        return true;
+    }
+}

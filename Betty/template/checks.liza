@@ -1,0 +1,41 @@
+import "app/controllers.liza";
+
+fn test_id() {
+    assert_eq(valid_id("13"), true);
+    for bad in ["", "0", "01", "1e2", "-1", "9223372036854775808"] {
+        assert_eq(valid_id(bad), false);
+    }
+}
+
+fn test_title() {
+    assert_eq(valid_title("Liza"), true);
+    assert_eq(valid_title("  "), false);
+    assert_eq(valid_title(1), false);
+}
+
+fn test_status() {
+    assert_eq(valid_status("done"), true);
+    assert_eq(valid_status("other"), false);
+}
+
+fn test_custom_rule() {
+    λinput := new Input({"body": {"name": "Liza"}});
+    assert_eq(λinput.field("name", fn(x) => len(x) == 4), "Liza");
+    assert_eq(λinput.field("name", fn(x) => false), null);
+}
+
+fn test_pipeline() {
+    λwrap := fn(λr, λnext) => response(200, "a" + λnext(λr).body);
+    λother := fn(λr, λnext) => response(200, "b" + λnext(λr).body);
+    λend := fn(λr) => response(200, "c");
+    assert_eq(Pipeline::run(object(), [λwrap, λother], λend).body, "abc");
+}
+
+fn test_contract() {
+    let schema = {"title":"string","labels?":["string"],"note?":"?string"};
+    let ok = new Input({"body":{"title":"A","note":null}});
+    assert_json(ok.contract(schema),null);
+    let bad = new Input({"body":{"title":"A","labels":["ok",2]}});
+    assert_json(bad.contract(schema).body.path,["labels",1]);
+    assert_eq(new Input({"body":object()}).contract(schema).body.code,"required");
+}

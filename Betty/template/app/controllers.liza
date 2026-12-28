@@ -1,0 +1,58 @@
+import "framework/betty.liza";
+import "rules.liza";
+import "tasks.liza";
+
+final class TaskController extends Controller {
+    private λtasks: Tasks;
+    public fn __construct(λtasks: Tasks) { λthis.λtasks = λtasks; }
+
+    public fn index(λreq: object): object {
+        λstatus := get(λreq.query, "status", null);
+        if λstatus != null && !valid_status(λstatus) {
+            return response(400, {"error": "Unknown status"});
+        }
+        return λthis.ok(λthis.λtasks.all(λstatus));
+    }
+
+    public fn store(λreq: object): object {
+        λinput := new Input(λreq);
+        λerror := λinput.contract({"title":"string"});
+        if λerror != null { return λerror; }
+        λtitle := λinput.field("title", valid_title);
+        if λtitle == null { return λthis.invalid("title"); }
+        return λthis.created(λthis.λtasks.add(trim(λtitle)));
+    }
+
+    public fn show(λreq: object): object {
+        λid := λreq.params.id;
+        if !valid_id(λid) { return λthis.missing(); }
+        λrow := λthis.λtasks.find(λid);
+        if λrow == null { return λthis.missing(); }
+        return λthis.ok(λrow);
+    }
+
+    public fn change(λreq: object): object {
+        λid := λreq.params.id;
+        if !valid_id(λid) { return λthis.missing(); }
+        λinput := new Input(λreq);
+        λerror := λinput.contract({"status":"string"});
+        if λerror != null { return λerror; }
+        λstatus := λinput.field("status", valid_status);
+        if λstatus == null { return λthis.invalid("status"); }
+        if !λthis.λtasks.update(λid, λstatus) { return λthis.missing(); }
+        return λthis.show(λreq);
+    }
+
+    public fn destroy(λreq: object): object {
+        λid := λreq.params.id;
+        if !valid_id(λid) || !λthis.λtasks.remove(λid) { return λthis.missing(); }
+        return response(204, null);
+    }
+}
+
+fn controller(): TaskController { return new TaskController(new SQLiteTasks()); }
+fn list_tasks(λreq: object): object { return controller().index(λreq); }
+fn create_task(λreq: object): object { return controller().store(λreq); }
+fn show_task(λreq: object): object { return controller().show(λreq); }
+fn update_task(λreq: object): object { return controller().change(λreq); }
+fn delete_task(λreq: object): object { return controller().destroy(λreq); }

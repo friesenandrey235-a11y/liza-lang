@@ -1,0 +1,38 @@
+@base = http://127.0.0.1:8080
+
+### Список задач
+GET {{base}}/tasks
+
+### Создайте задачу, чтобы сохранить её ID для следующих запросов
+POST {{base}}/tasks
+Content-Type: application/json
+
+{"title":"Проверить API на Liza"}
+
+> {%
+    client.test("Задача создана", function() {
+        client.assert(response.status === 201, "Ожидался статус 201");
+    });
+    if (response.status === 201) client.global.set("lizaTaskId", String(response.body.id));
+%}
+
+### Чтение
+GET {{base}}/tasks/{{lizaTaskId}}
+
+### Изменить статус
+PATCH {{base}}/tasks/{{lizaTaskId}}
+Content-Type: application/json
+
+{"status":"done"}
+
+### Фильтр
+GET {{base}}/tasks?status=done
+
+### Допустимые операции
+OPTIONS {{base}}/tasks/{{lizaTaskId}}
+
+### Проверка отклонения пустого названия (422)
+POST {{base}}/tasks
+Content-Type: application/json
+
+{"title":"   "}
